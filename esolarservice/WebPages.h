@@ -742,7 +742,7 @@ function periodChart(kind){
 }
 // Battery charge level over the day (c = 0.1 %, null = no reading), same day as the chart above
 function consChart(){
-  var cd=chDay(),d=cd.d,h=chHead('Consumption '+dayName(cd.day),cd.iv);
+  var cd=chDay(),d=cd.d,h=chHead('Consumption '+dayName(cd.day),cd.iv,ovSeg());
   var n=d.s.length,W=chWidth(),H=138,L=34,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B,max=0,e=0,i,v;
   function C(k){return d.s[k]+(d.b&&d.b[k]?d.b[k]:0)+(d.g&&d.g[k]?d.g[k]:0);}
   for(i=0;i<n;i++){if(d.s[i]==null)continue;max=Math.max(max,C(i));e+=C(i);}
@@ -774,7 +774,7 @@ function consChart(){
 }
 function gridChart(){
   if(ovPeriod!=='d')return ovPeriod==='w'?weekChart('grid'):periodChart('grid');
-  var cd=chDay(),d=cd.d,h=chHead('Grid import & export '+dayName(cd.day),cd.iv);
+  var cd=chDay(),d=cd.d,h=chHead('Grid import & export '+dayName(cd.day),cd.iv,ovSeg());
   var n=d.s.length,W=chWidth(),H=138,L=34,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B,max=0,im=0,ex=0,i,v;
   function I(k){return d.i&&d.i[k]!=null?d.i[k]:null;}
   function E(k){return d.e&&d.e[k]!=null?d.e[k]:null;}
