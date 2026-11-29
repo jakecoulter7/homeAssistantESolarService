@@ -43,6 +43,8 @@ is charging or discharging. Top left is today's production; top right is the wea
 steps. Use **Day / Week / Month / Year / Calendar** to switch between the daily curve, weekly
 and monthly daily totals, a calendar year's monthly totals, or a selected inclusive date range.
 Calendar uses daily bars for up to 62 days, monthly bars for up to 730 days, and yearly bars for longer ranges.
+The **Current bill** button selects the active billing cycle, from the 4th through the 3rd of the next month.
+The estimate includes recorded usage and standing charges up to today, not future days.
 The ‹ › arrows navigate between the fixed periods.
 These views use available recorded history only (a year of days is kept by default); missing days are not
 reconstructed. The power-flow production total uses the same recorded solar history as today's production chart.
