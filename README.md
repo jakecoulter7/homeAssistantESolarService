@@ -40,8 +40,10 @@ solar production (kW), use in the house, power to or from the grid, and the batt
 is charging or discharging. Top left is today's production; top right is the weather (or the moon at night).
 
 **Charts**: solar production, house consumption, grid import, grid export and battery level in 5-minute
-steps. Use **Day / Week / Month / Year** on the production chart to switch between the daily curve, weekly
-and monthly daily totals, or a calendar year's monthly totals. The ‹ › arrows navigate between periods.
+steps. Use **Day / Week / Month / Year / Calendar** to switch between the daily curve, weekly
+and monthly daily totals, a calendar year's monthly totals, or a selected inclusive date range.
+Calendar uses daily bars for up to 62 days, monthly bars for up to 730 days, and yearly bars for longer ranges.
+The ‹ › arrows navigate between the fixed periods.
 These views use available recorded history only (a year of days is kept by default); missing days are not
 reconstructed. The power-flow production total uses the same recorded solar history as today's production chart.
 The Home Assistant add-on shows daytime grid import in dark red, nighttime import in light red,
@@ -49,7 +51,7 @@ and export in green. The import legend shows daytime and nighttime kWh and their
 recorded import for the selected period. Week/month/year import bars stack that energy breakdown;
 import remains plain red where that breakdown is unavailable. A separate **Billing** chart
 shows spending in pounds, with dark-purple day rate, light-purple night rate and grey standing charges.
-Use **Day / Week / Month / Year** on any energy or billing chart to switch the synchronized period.
+Use the period buttons on any energy or billing chart to switch the synchronized period.
 The estimated cost uses Share Energy's 2026 rates
 (36.49p/kWh day, 17.19p/kWh night and 13.33p/day standing charge, including VAT). The estimate
 uses recorded import plus the standing charge for every elapsed calendar day in the selected period.

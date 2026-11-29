@@ -236,6 +236,14 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .chart .seg button{border:0;background:var(--surf);color:var(--mut);font:inherit;font-size:12px;height:26px;padding:0 5px;cursor:pointer}
 .chart .seg button+button{border-left:1px solid var(--line)}
 .chart .seg button.on{background:var(--ink);color:var(--surf);font-weight:600}
+@media(max-width:420px){.chart .ch{gap:4px}.chart .hb{width:24px;flex:0 0 24px}.chart .seg button{font-size:11px;padding:0 3px}}
+.calendar-range{text-align:center;margin:8px 0}
+.calendar-range button,.calendar-dialog button{font:inherit;cursor:pointer}
+.calendar-dialog{max-width:calc(100% - 32px);border:1px solid var(--line);border-radius:10px;background:var(--surf);color:var(--ink)}
+.calendar-dialog::backdrop{background:rgba(0,0,0,.5)}
+.calendar-dialog label{display:block;margin:12px 0}
+.calendar-dialog input{display:block;max-width:100%;font:inherit;margin-top:4px}
+.calendar-dialog .actions{display:flex;justify-content:flex-end;gap:8px}
 .chart rect.wb{fill-opacity:.35;stroke-width:1.2}
 .chart rect.wb.cp{fill:var(--pos);stroke:var(--pos)}.chart rect.wb.cc{fill:var(--sun);stroke:var(--sun)}.chart rect.wb.cf{fill:var(--bat);stroke:var(--bat)}
 .chart rect.wb.ce{fill:var(--exp);stroke:var(--exp);fill-opacity:.75}
@@ -517,13 +525,13 @@ function chHead2(t,pOk,nOk,fn,what,seg){return '<section class="card chart" styl
     '<button class="hb" onclick="'+fn+'(1)"'+(nOk?'':' disabled')+' aria-label="Next '+what+'">&#8250;</button></div>'+(seg?'<div class="l cht">'+t+'</div>':'');}
 function chHead(t,iv,seg){return chHead2(t,iv>0,!!hView,'hStep','day',seg);}
 // Overview period is remembered in this browser.
-var ovPeriod='d',wEnd=0,curW=null,monthView=0,yearView=0,summaryYears={};
-try{var savedPeriod=localStorage.getItem('ovMode');if(['d','w','m','y'].indexOf(savedPeriod)>=0)ovPeriod=savedPeriod;}catch(e){}
+var ovPeriod='d',wEnd=0,curW=null,monthView=0,yearView=0,summaryYears={},calendarStart=0,calendarEnd=0;
+try{var savedPeriod=localStorage.getItem('ovMode');if(['d','w','m','y','calendar'].indexOf(savedPeriod)>=0)ovPeriod=savedPeriod;}catch(e){}
 function ovSeg(){return '<span class="seg" role="group" aria-label="Overview period">'+
-    [['d','Day'],['w','Week'],['m','Month'],['y','Year']].map(function(a){
+    [['d','Day'],['w','Week'],['m','Month'],['y','Year'],['calendar','Calendar']].map(function(a){
       return '<button type="button" class="'+(ovPeriod===a[0]?'on':'')+'" aria-pressed="'+(ovPeriod===a[0])+'" onclick="ovMode(\''+a[0]+'\')">'+a[1]+'</button>';
     }).join('')+'</span>';}
-function ovMode(p){ovPeriod=p;try{localStorage.setItem('ovMode',p);}catch(e){}hSel=null;if(lastData)render(lastData);}
+function ovMode(p){ovPeriod=p;try{localStorage.setItem('ovMode',p);}catch(e){}hSel=null;if(lastData)render(lastData);if(p==='calendar')calendarDialog();}
 function chWidth(){var app=document.getElementById('app');return Math.max(260,Math.round(app&&app.clientWidth?app.clientWidth-70:600));}
 function chHours(g,L,pw,n,step,H){[[6,'6'],[12,'Noon'],[18,'18']].forEach(function(a){var x=(L+a[0]*60/step*pw/n).toFixed(1);
     g.s+='<text x="'+x+'" y="'+(H-6)+'" text-anchor="middle">'+a[1]+'</text>';});}
@@ -586,6 +594,44 @@ function dDate(n){return new Date(Math.floor(n/10000),Math.floor(n/100)%100-1,n%
 function dKey(t){return t.getFullYear()*10000+(t.getMonth()+1)*100+t.getDate();}
 function addDays(n,k){var t=dDate(n);t.setDate(t.getDate()+k);return dKey(t);}
 function todayKey(){return (hist&&hist.day)||dKey(new Date());}
+function calendarDefaults(){
+  if(calendarStart&&calendarEnd)return;
+  try{
+    var saved=localStorage.getItem('calendarRange'),parts=saved&&saved.split(',');
+    if(parts&&parts.length===2&&/^\d{8}$/.test(parts[0])&&/^\d{8}$/.test(parts[1])){
+      var first=Number(parts[0]),last=Number(parts[1]);
+      if(first>=20000101&&first<=last&&last<=todayKey()&&dKey(dDate(first))===first&&dKey(dDate(last))===last){
+        calendarStart=first;calendarEnd=last;return;
+      }
+    }
+  }catch(e){}
+  calendarEnd=todayKey();calendarStart=addDays(calendarEnd,-6);
+}
+function calendarISO(n){var s=String(n);return s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8);}
+function calendarDialog(){
+  calendarDefaults();
+  var dialog=document.getElementById('calendar-dialog');
+  if(!dialog){
+    dialog=document.createElement('dialog');dialog.id='calendar-dialog';dialog.className='calendar-dialog';
+    dialog.innerHTML='<form><h2>Select date range</h2><label>From <input name="from" type="date" required min="2000-01-01"></label>'+
+      '<label>To <input name="to" type="date" required min="2000-01-01"></label><div class="actions">'+
+      '<button type="button" onclick="this.closest(\'dialog\').close()">Cancel</button><button type="submit">Apply</button></div></form>';
+    document.body.appendChild(dialog);
+    dialog.querySelector('form').addEventListener('submit',function(e){
+      e.preventDefault();var from=this.elements.from,to=this.elements.to;
+      to.setCustomValidity(from.value>to.value?'End date must not be before start date.':'');
+      if(!this.reportValidity())return;
+      calendarStart=Number(from.value.replace(/-/g,''));calendarEnd=Number(to.value.replace(/-/g,''));
+      try{localStorage.setItem('calendarRange',calendarStart+','+calendarEnd);}catch(e){}
+      dialog.close();hSel=null;if(lastData)render(lastData);
+    });
+    dialog.querySelector('[name="to"]').addEventListener('input',function(){this.setCustomValidity('');});
+    dialog.querySelector('[name="from"]').addEventListener('input',function(){dialog.querySelector('[name="to"]').setCustomValidity('');});
+  }
+  var from=dialog.querySelector('[name="from"]'),to=dialog.querySelector('[name="to"]');
+  from.max=to.max=calendarISO(todayKey());from.value=calendarISO(calendarStart);to.value=calendarISO(calendarEnd);to.setCustomValidity('');
+  if(!dialog.open)dialog.showModal();
+}
 var tariffDays={},tariffClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',hourCycle:'h23'});
 function tariffWindow(day){
   if(tariffDays[day])return tariffDays[day];
@@ -673,7 +719,8 @@ function dayTot(n){var d;
 function overviewBars(items,title,prev,next,step,period,msg,partial,series,chargeDays){
   var billing=series===PERIOD_SERIES.billing,grid=series===PERIOD_SERIES.grid,
     billMissing=false,billAny=false,billTotals={bd:0,bn:0,bs:chargeDays*BILLING_RATES.standing},
-    h=chHead2(title,prev,next,step,period,ovSeg()),n=items.length,W=chWidth(),
+    h=chHead2(title,prev,next,step,period,ovSeg())+
+      (period==='calendar'?'<div class="calendar-range"><button type="button" onclick="calendarDialog()">Choose dates</button></div>':''),n=items.length,W=chWidth(),
     H=138,L=period==='year'?58:34,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B,max=0,
     sums=series.map(function(){return 0;}),counts=series.map(function(){return 0;}),v,
     rateDay=0,rateNight=0,rateMissing=false;
@@ -798,6 +845,45 @@ function periodChart(kind){
   var last=isMonth?year*10000+(date.getMonth()+1)*100+new Date(year,date.getMonth()+1,0).getDate():year*10000+1231;
   return overviewBars(items,title,ds.length>0&&ds[0]<first,next,'periodStep',isMonth?'month':'year',msg,partial,PERIOD_SERIES[kind],standingDays(first,last,today));
 }
+function calendarChart(kind){
+    calendarDefaults();
+    var today=todayKey(),first=calendarStart,last=calendarEnd,entries={},msg='',items=[],partial=false,
+      count=standingDays(first,last,last),group=count<=62?'day':count<=730?'month':'year',
+      firstYear=Math.floor(first/10000),lastYear=Math.floor(last/10000),year;
+    for(year=firstYear;year<=lastYear;year++){
+      var entry=summaryYears[year];
+      if(!entry||(entry.error&&Date.now()-entry.at>60000))entry=hist?summaryFor(year):null;
+      entries[year]=entry;
+      if(!entry||entry.loading){msg='Loading\u2026';break;}
+      if(entry.error){msg='Unable to load history';break;}
+    }
+    var current=null;
+    for(var n=first;n<=last;n=addDays(n,1)){
+      var dt=dDate(n),key=group==='day'?n:group==='month'?Math.floor(n/100):Math.floor(n/10000);
+      if(!current||current.key!==key){
+        var label=group==='day'?dayName(n):group==='month'?MON[dt.getMonth()]+' '+dt.getFullYear():String(dt.getFullYear());
+        current={key:key,n:n,t:null,chargeDays:0,axis:group==='day'?dt.getDate()+'/'+(dt.getMonth()+1):label,label:label,rateMissing:false};
+        items.push(current);
+      }
+      if(n<=today)current.chargeDays++;
+      var val=msg?null:n===today?dayTot(n):entries[Math.floor(n/10000)].days[n];
+      if(n<=today&&!val)partial=true;
+      if(val&&(kind==='grid'?(val.i==null||val.e==null):kind==='billing'?val.i==null:val[kind]==null))partial=true;
+      if(val){
+        var base=current.t||{p:null,c:null,i:null,e:null,id:0,inight:0};
+        if(val.i!=null&&(val.id==null||val.inight==null))current.rateMissing=true;
+        current.t={p:val.p==null?base.p:(base.p==null?0:base.p)+val.p,
+          c:val.c==null?base.c:(base.c==null?0:base.c)+val.c,
+          i:val.i==null?base.i:(base.i==null?0:base.i)+val.i,
+          e:val.e==null?base.e:(base.e==null?0:base.e)+val.e,
+          id:base.id+(val.id||0),inight:base.inight+(val.inight||0)};
+      }
+    }
+    items.forEach(function(item){if(item.t&&item.rateMissing){item.t.id=null;item.t.inight=null;}});
+    var title=(kind==='p'?'Solar production':kind==='c'?'Consumption':kind==='billing'?'Billing':'Grid import & export')+
+      ' '+calendarISO(first)+' \u2013 '+calendarISO(last);
+    return overviewBars(items,title,false,false,'periodStep','calendar',msg,partial,PERIOD_SERIES[kind],standingDays(first,last,today));
+}
 // Battery charge level over the day (c = 0.1 %, null = no reading), same day as the chart above
 function consChart(){
   var cd=chDay(),d=cd.d,h=chHead('Consumption '+dayName(cd.day),cd.iv,ovSeg());
@@ -831,7 +917,7 @@ function consChart(){
   return h+g+'<div class="lgd">'+lg+'</div></section>';
 }
 function gridChart(){
-  if(ovPeriod!=='d')return ovPeriod==='w'?weekChart('grid'):periodChart('grid');
+  if(ovPeriod!=='d')return ovPeriod==='w'?weekChart('grid'):ovPeriod==='calendar'?calendarChart('grid'):periodChart('grid');
   var cd=chDay(),d=cd.d,h=chHead('Grid import & export '+dayName(cd.day),cd.iv,ovSeg());
   var n=d.s.length,W=chWidth(),H=138,L=34,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B,max=0,im=0,ex=0,i,v;
   function I(k){return d.i&&d.i[k]!=null?d.i[k]:null;}
@@ -866,7 +952,7 @@ function gridChart(){
   return h+g+'<div class="lgd">'+lg+'</div></section>';
 }
 function billingChart(){
-  if(ovPeriod!=='d')return ovPeriod==='w'?weekChart('billing'):periodChart('billing');
+  if(ovPeriod!=='d')return ovPeriod==='w'?weekChart('billing'):ovPeriod==='calendar'?calendarChart('billing'):periodChart('billing');
   var cd=chDay(),d=cd.d,h=chHead('Billing '+dayName(cd.day),cd.iv,ovSeg()),
     rates=tariffSplit(cd.day,d.i,d.step),win=tariffWindow(cd.day),costs=billingValues(rates?{id:rates.day,inight:rates.night}:null,1),
     n=d.s.length,W=chWidth(),H=138,L=44,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B,values=[],max=0;
@@ -996,6 +1082,7 @@ function render(d){
   if(showChart){
     if(ovPeriod==='d')h+=chart()+consChart();
     else if(ovPeriod==='w')h+=weekChart('p')+weekChart('c');
+    else if(ovPeriod==='calendar')h+=calendarChart('p')+calendarChart('c');
     else h+=periodChart('p')+periodChart('c');
   }
   if(showGridChart)h+=gridChart()+billingChart();
