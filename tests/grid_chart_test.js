@@ -12,12 +12,14 @@ const context = vm.createContext({
   chHead2: () => '', chHead: () => '', chMsg: () => '', ovSeg: () => '',
   chWidth: () => 600, dayName: () => '', chHours: () => {},
   f: (value, decimals) => value.toFixed(decimals),
-  ovPeriod: 'd', curW: null, curD: null,
+  ovPeriod: 'd', curW: null, curD: null, calendarWindow: null,
 });
 const section = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
 vm.runInContext(section('function overviewBars(', 'function weekChart('), context);
 vm.runInContext(section('var tariffDays=', 'function wHasBefore('), context);
+vm.runInContext(section('var MON=', 'var tariffDays='), context);
 vm.runInContext(section('function gridChart(', 'function batChart('), context);
+const renderOverview = context.overviewBars;
 
 function bars(html) {
   return [...html.matchAll(/<rect class="wb (ci|ce)(?: (cid|cin))?" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/g)]
@@ -159,17 +161,16 @@ context.chDay = () => ({ d: daily, day: 20261025, iv: false, msg: '' });
 assert.match(context.billingChart(), /Tariff breakdown unavailable/);
 assert.doesNotMatch(context.billingChart(), /Estimated cost/);
 
-vm.runInContext(section('var MON=', 'var tariffDays='), context);
 vm.runInContext(section('function weekChart(', 'function summaryFor('), context);
 vm.runInContext(section('function periodChart(', 'function consChart('), context);
 context.hist = { day: 20261128, days: [] };
-context.localStorage = { getItem: () => '20261101,20261120' };
+context.localStorage = { getItem: (key) => key === 'calendarRange' ? '20261101,20261120' : null };
 context.calendarStart = 0;
 context.calendarEnd = 0;
 context.calendarDefaults();
 assert.equal(context.calendarStart, 20261101);
 assert.equal(context.calendarEnd, 20261120);
-context.localStorage = { getItem: () => '20260230,20261120' };
+context.localStorage = { getItem: (key) => key === 'calendarRange' ? '20260230,20261120' : null };
 context.calendarStart = 0;
 context.calendarEnd = 0;
 context.calendarDefaults();
@@ -246,6 +247,7 @@ const storage = new Map();
 context.localStorage = {
   getItem: (key) => storage.get(key) ?? null,
   setItem: (key, value) => storage.set(key, value),
+  removeItem: (key) => storage.delete(key),
 };
 context.lastData = null;
 for (const [today, start, end] of [
@@ -263,7 +265,8 @@ for (const [today, start, end] of [
   assert.equal(storage.get('calendarRange'), `${start},${end}`);
   assert.equal(storage.get('ovMode'), 'calendar');
   assert.match(context.calendarControls(true, true), /Change dates/);
-  assert.match(context.calendarControls(true, true), /Current bill/);
+  assert.match(context.calendarControls(true, true), /Billing Cycle 4th–3rd/);
+  assert.match(context.calendarControls(true, true), /Billing cycle settings/);
 }
 context.calendarStart = 0;
 context.calendarEnd = 0;
@@ -287,4 +290,49 @@ assert.equal(calendar[6], '');
 assert.equal(calendar[9], 27);
 assert.equal(calendar[0].length, 31);
 assert.equal(calendar[0][calendar[0].length - 1].chargeDays, 0);
+
+const custom = { startDay: 4, endDay: 15, startTime: 600, endTime: 900 };
+assert.equal(context.billingValid(custom), true);
+assert.equal(context.billingValid({ ...custom, endDay: 29 }), false);
+assert.equal(context.billingCycle(custom, 20261204, 599).first, 20261104);
+assert.equal(context.billingCycle(custom, 20261204, 600).first, 20261204);
+assert.equal(context.billingCycle(custom, 20261220, 600).endDay, 20261215);
+assert.equal(context.billingCycle({ ...custom, endDay: 2 }, 20261220, 600).endDay, 20270102);
+const shared = { startDay: 4, endDay: 4, startTime: 600, endTime: 600 };
+assert.equal(context.billingCycle(shared, 20261204, 600).endDay, 20270104);
+assert.equal(context.billingCycle(shared, 20261204, 600).skipFirst, true);
+assert.equal(context.billingCycle({ ...shared, endTime: 0 }, 20261204, 600).last, 20270103);
+assert.equal(context.billingCycle({ ...shared, endTime: 0 }, 20261204, 600).skipFirst, false);
+assert.equal(context.billingCycle({ ...shared, endTime: 900 }, 20261204, 600).endDay, 20261204);
+
+const sample = { step: 60, s: Array(24).fill(1000), b: Array(24).fill(1000),
+  g: Array(24).fill(500), p: Array(24).fill(2000), i: Array(24).fill(1000), e: Array(24).fill(200) };
+let sliced = context.calendarSlice(20261128, sample, 30, 150);
+assert.equal(sliced.p, 4);
+assert.equal(sliced.c, 5);
+assert.equal(sliced.i, 2);
+assert.equal(sliced.e, .4);
+assert.equal(sliced.id, .5);
+assert.equal(sliced.inight, 1.5);
+assert.equal(context.calendarSlice(20261025, sample, 60, 120).id, null);
+assert.equal(context.calendarSlice(20261128, { ...sample, s: Array(24).fill(null) }, 30, 150), null);
+assert.match(renderOverview([{ t: { i: 1, e: 0, id: .5, inight: .5 }, chargeDays: 1, approximate: true }],
+  '', false, false, '', 'week', '', false, context.PERIOD_SERIES.grid, 1), /Boundary times estimated/);
+
+context.hist = { ...sample, day: 20261129, days: [20261128] };
+context.hOld = { 20261128: sample };
+context.summaryYears = { 2026: { days: { 20261128: { p: 48, c: 60, i: 24, e: 4.8, id: 17, inight: 7 } } } };
+context.dayTot = () => ({ p: 48, c: 60, i: 24, e: 4.8, id: 17, inight: 7 });
+context.calendarStart = 20261128;
+context.calendarEnd = 20261129;
+context.calendarWindow = { first: 20261128, last: 20261129, endDay: 20261129,
+  startTime: 30, endTime: 150, skipFirst: true };
+calendar = context.calendarChart('billing');
+assert.equal(calendar[0][0].chargeDays, 0);
+assert.equal(calendar[0][1].chargeDays, 1);
+assert.equal(calendar[9], 1);
+assert.equal(calendar[0][0].t.i, 23.5);
+assert.equal(calendar[0][1].t.i, 2.5);
+assert.equal(calendar[0][0].approximate, true);
+assert.equal(calendar[0][1].approximate, true);
 console.log('Grid chart tests passed');
