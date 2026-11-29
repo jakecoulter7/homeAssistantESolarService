@@ -42,7 +42,8 @@ is charging or discharging. Top left is today's production; top right is the wea
 **Charts**: solar production, house consumption, grid import, grid export and battery level in 5-minute
 steps. Use **Day / Week / Month / Year / Calendar** to switch between the daily curve, weekly
 and monthly daily totals, a calendar year's monthly totals, or a selected inclusive date range.
-Calendar uses daily bars for up to 62 days, monthly bars for up to 730 days, and yearly bars for longer ranges.
+Select **Calendar** again to change its dates. Calendar uses daily bars for up to 62 days, monthly bars for
+up to 730 days, and yearly bars for longer ranges.
 The **Show Billing Cycle** button selects the most recently started billing cycle. Its settings button lets
 you choose example start and end dates on calendars and set their times, saved in the current browser. The
 cycle repeats monthly with the same day numbers and month offset; a day missing from a shorter month uses

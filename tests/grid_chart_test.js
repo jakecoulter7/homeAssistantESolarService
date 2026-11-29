@@ -264,18 +264,17 @@ for (const [today, start, end] of [
   assert.equal(context.ovPeriod, 'calendar');
   assert.equal(storage.get('calendarRange'), `${start},${end}`);
   assert.equal(storage.get('ovMode'), 'calendar');
-  assert.match(context.calendarControls(true, true), /Change dates/);
-  assert.match(context.calendarControls(true, true), /Show Billing Cycle/);
-  assert.match(context.calendarControls(true, true), /class="cycle-group"/);
-  assert.match(context.calendarControls(true, true), /Billing cycle settings/);
+  assert.equal(context.calendarControls(false), '');
+  assert.doesNotMatch(context.calendarControls(true), /Change dates|Choose dates/);
+  assert.match(context.calendarControls(true), /Show Billing Cycle/);
+  assert.match(context.calendarControls(true), /class="cycle-group"/);
+  assert.match(context.calendarControls(true), /Billing cycle settings/);
 }
 context.calendarStart = 0;
 context.calendarEnd = 0;
-context.calendarChosen = false;
 context.calendarDefaults();
 assert.equal(context.calendarStart, 20240204);
 assert.equal(context.calendarEnd, 20240303);
-assert.equal(context.calendarChosen, true);
 context.calendarDraftStart = 20240204;
 context.calendarDraftEnd = 20240303;
 assert.match(context.calendarPanel('start', 20240201, 20240204), /From 29 Feb 2024/);
@@ -341,6 +340,13 @@ context.alert = (message) => { warning = message; };
 context.currentBill();
 assert.match(warning, /no duration/);
 context.billingConfig = context.billingLoad();
+vm.runInContext(section('function ovSeg(', 'function chWidth('), context);
+let openedCalendars = 0;
+context.calendarDialog = () => { openedCalendars++; };
+context.ovMode('calendar');
+context.ovMode('calendar');
+context.ovMode('d');
+assert.equal(openedCalendars, 2);
 
 const sample = { step: 60, s: Array(24).fill(1000), b: Array(24).fill(1000),
   g: Array(24).fill(500), p: Array(24).fill(2000), i: Array(24).fill(1000), e: Array(24).fill(200) };
