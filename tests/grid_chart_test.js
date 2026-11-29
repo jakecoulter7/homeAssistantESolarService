@@ -241,4 +241,50 @@ context.summaryYears[2025] = { days: {} };
 calendar = context.calendarChart('grid');
 assert.equal(calendar[0].length, 4);
 assert.equal(calendar[0][3].t.i, 3);
+
+const storage = new Map();
+context.localStorage = {
+  getItem: (key) => storage.get(key) ?? null,
+  setItem: (key, value) => storage.set(key, value),
+};
+context.lastData = null;
+for (const [today, start, end] of [
+  [20261129, 20261104, 20261203],
+  [20261201, 20261104, 20261203],
+  [20261204, 20261204, 20270103],
+  [20260303, 20260204, 20260303],
+  [20240303, 20240204, 20240303],
+]) {
+  context.hist.day = today;
+  context.currentBill();
+  assert.equal(context.calendarStart, start);
+  assert.equal(context.calendarEnd, end);
+  assert.equal(context.ovPeriod, 'calendar');
+  assert.equal(storage.get('calendarRange'), `${start},${end}`);
+  assert.equal(storage.get('ovMode'), 'calendar');
+  assert.match(context.calendarControls(true, true), /Change dates/);
+  assert.match(context.calendarControls(true, true), /Current bill/);
+}
+context.calendarStart = 0;
+context.calendarEnd = 0;
+context.calendarChosen = false;
+context.calendarDefaults();
+assert.equal(context.calendarStart, 20240204);
+assert.equal(context.calendarEnd, 20240303);
+assert.equal(context.calendarChosen, true);
+context.calendarDraftStart = 20240204;
+context.calendarDraftEnd = 20240303;
+assert.match(context.calendarPanel('start', 20240201, 20240204), /From 29 Feb 2024/);
+assert.match(context.calendarPanel('end', 20240301, 20240303), /To 3 Mar 2024" aria-pressed="true"/);
+
+context.hist.day = 20261230;
+context.currentBill();
+context.summaryYears = { 2026: { days: {} } };
+context.summaryFor = (year) => { throw new Error(`Unexpected summary request for ${year}`); };
+context.dayTot = () => ({ p: 1, c: 2, i: 1, e: 0, id: 0, inight: 1 });
+calendar = context.calendarChart('billing');
+assert.equal(calendar[6], '');
+assert.equal(calendar[9], 27);
+assert.equal(calendar[0].length, 31);
+assert.equal(calendar[0][calendar[0].length - 1].chargeDays, 0);
 console.log('Grid chart tests passed');

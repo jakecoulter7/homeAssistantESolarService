@@ -237,13 +237,27 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .chart .seg button+button{border-left:1px solid var(--line)}
 .chart .seg button.on{background:var(--ink);color:var(--surf);font-weight:600}
 @media(max-width:420px){.chart .ch{gap:4px}.chart .hb{width:24px;flex:0 0 24px}.chart .seg button{font-size:11px;padding:0 3px}}
-.calendar-range{text-align:center;margin:8px 0}
-.calendar-range button,.calendar-dialog button{font:inherit;cursor:pointer}
-.calendar-dialog{max-width:calc(100% - 32px);border:1px solid var(--line);border-radius:10px;background:var(--surf);color:var(--ink)}
+.calendar-range{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.calendar-dialog{width:min(720px,calc(100% - 24px));max-width:none;max-height:calc(100% - 24px);padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--surf);color:var(--ink);font:inherit}
 .calendar-dialog::backdrop{background:rgba(0,0,0,.5)}
-.calendar-dialog label{display:block;margin:12px 0}
-.calendar-dialog input{display:block;max-width:100%;font:inherit;margin-top:4px}
-.calendar-dialog .actions{display:flex;justify-content:flex-end;gap:8px}
+.calendar-dialog h2{margin:0 0 16px;font-size:21px;line-height:1.2}
+.calendar-dialog .cal-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.calendar-dialog .cal-panel{min-width:0;border:1px solid var(--line);border-radius:10px;padding:12px}
+.calendar-dialog .cal-label{font-size:13px;font-weight:600;color:var(--mut)}
+.calendar-dialog .cal-date{font-size:15px;font-weight:700;margin:2px 0 10px}
+.calendar-dialog .cal-nav{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:8px;font-size:14px;font-weight:600;text-align:center}
+.calendar-dialog .cal-nav button{width:30px;height:30px;border:1px solid var(--line);border-radius:7px;background:var(--surf);color:var(--ink);font:inherit;font-size:19px;cursor:pointer}
+.calendar-dialog .cal-nav button:disabled{opacity:.3;cursor:default}
+.calendar-dialog .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:2px}
+.calendar-dialog .cal-weekday{color:var(--mut);font-size:12px;font-weight:600;padding:4px 0}
+.calendar-dialog .cal-day{min-width:0;aspect-ratio:1;border:0;border-radius:6px;background:transparent;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.calendar-dialog .cal-day:hover{background:var(--line)}
+.calendar-dialog .cal-day.in-range{background:color-mix(in srgb,var(--pick) 18%,var(--surf))}
+.calendar-dialog .cal-day.selected{background:var(--pick);color:#fff;font-weight:700}
+.calendar-dialog .cal-day:disabled{color:var(--mut);opacity:.35;cursor:default}
+.calendar-dialog .cal-error{color:var(--on);font-size:13px;margin:12px 0 0}
+.calendar-dialog .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+@media(max-width:520px){.calendar-dialog{padding:12px}.calendar-dialog .cal-panels{gap:6px}.calendar-dialog .cal-panel{padding:6px}.calendar-dialog .cal-date,.calendar-dialog .cal-nav{font-size:12px}.calendar-dialog .cal-day{font-size:12px}.calendar-dialog .cal-weekday{font-size:10px}.calendar-dialog .cal-nav button{width:25px;height:25px}}
 .chart rect.wb{fill-opacity:.35;stroke-width:1.2}
 .chart rect.wb.cp{fill:var(--pos);stroke:var(--pos)}.chart rect.wb.cc{fill:var(--sun);stroke:var(--sun)}.chart rect.wb.cf{fill:var(--bat);stroke:var(--bat)}
 .chart rect.wb.ce{fill:var(--exp);stroke:var(--exp);fill-opacity:.75}
@@ -525,7 +539,7 @@ function chHead2(t,pOk,nOk,fn,what,seg){return '<section class="card chart" styl
     '<button class="hb" onclick="'+fn+'(1)"'+(nOk?'':' disabled')+' aria-label="Next '+what+'">&#8250;</button></div>'+(seg?'<div class="l cht">'+t+'</div>':'');}
 function chHead(t,iv,seg){return chHead2(t,iv>0,!!hView,'hStep','day',seg);}
 // Overview period is remembered in this browser.
-var ovPeriod='d',wEnd=0,curW=null,monthView=0,yearView=0,summaryYears={},calendarStart=0,calendarEnd=0;
+var ovPeriod='d',wEnd=0,curW=null,monthView=0,yearView=0,summaryYears={},calendarStart=0,calendarEnd=0,calendarChosen=false;
 try{var savedPeriod=localStorage.getItem('ovMode');if(['d','w','m','y','calendar'].indexOf(savedPeriod)>=0)ovPeriod=savedPeriod;}catch(e){}
 function ovSeg(){return '<span class="seg" role="group" aria-label="Overview period">'+
     [['d','Day'],['w','Week'],['m','Month'],['y','Year'],['calendar','Calendar']].map(function(a){
@@ -594,42 +608,90 @@ function dDate(n){return new Date(Math.floor(n/10000),Math.floor(n/100)%100-1,n%
 function dKey(t){return t.getFullYear()*10000+(t.getMonth()+1)*100+t.getDate();}
 function addDays(n,k){var t=dDate(n);t.setDate(t.getDate()+k);return dKey(t);}
 function todayKey(){return (hist&&hist.day)||dKey(new Date());}
+function calendarMax(){var t=dDate(todayKey());return dKey(new Date(t.getFullYear(),t.getMonth()+2,0));}
 function calendarDefaults(){
   if(calendarStart&&calendarEnd)return;
   try{
     var saved=localStorage.getItem('calendarRange'),parts=saved&&saved.split(',');
     if(parts&&parts.length===2&&/^\d{8}$/.test(parts[0])&&/^\d{8}$/.test(parts[1])){
       var first=Number(parts[0]),last=Number(parts[1]);
-      if(first>=20000101&&first<=last&&last<=todayKey()&&dKey(dDate(first))===first&&dKey(dDate(last))===last){
-        calendarStart=first;calendarEnd=last;return;
+      if(first>=20000101&&first<=last&&last<=calendarMax()&&dKey(dDate(first))===first&&dKey(dDate(last))===last){
+        calendarStart=first;calendarEnd=last;calendarChosen=true;return;
       }
     }
   }catch(e){}
   calendarEnd=todayKey();calendarStart=addDays(calendarEnd,-6);
 }
 function calendarISO(n){var s=String(n);return s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8);}
+function calendarSet(first,last){
+  calendarStart=first;calendarEnd=last;calendarChosen=true;ovPeriod='calendar';hSel=null;
+  try{localStorage.setItem('calendarRange',first+','+last);localStorage.setItem('ovMode','calendar');}catch(e){}
+  if(lastData)render(lastData);
+}
+function currentBill(){
+  var t=dDate(todayKey()),first=new Date(t.getFullYear(),t.getMonth()-(t.getDate()<4?1:0),4),
+    last=new Date(first.getFullYear(),first.getMonth()+1,3);
+  calendarSet(dKey(first),dKey(last));
+}
+var calendarDraftStart=0,calendarDraftEnd=0,calendarViewStart=0,calendarViewEnd=0;
+function calendarMonth(n){var d=dDate(n);return dKey(new Date(d.getFullYear(),d.getMonth(),1));}
+function calendarPanel(side,month,selected){
+  var dt=dDate(month),year=dt.getFullYear(),m=dt.getMonth(),count=new Date(year,m+1,0).getDate(),
+    offset=(dt.getDay()+6)%7,max=calendarMax(),monthMax=calendarMonth(max),
+    label=side==='start'?'From':'To',date=dDate(selected).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}),
+    h='<div class="cal-panel"><div class="cal-label">'+label+'</div><div class="cal-date">'+date+'</div>'+
+      '<div class="cal-nav"><button type="button" data-cal-nav="'+side+'-prev" aria-label="Previous '+label+' month" onclick="calendarStep(\''+side+'\',-1)"'+
+      (month<=20000101?' disabled':'')+'>&#8249;</button><span>'+MON[m]+' '+year+'</span>'+
+      '<button type="button" data-cal-nav="'+side+'-next" aria-label="Next '+label+' month" onclick="calendarStep(\''+side+'\',1)"'+
+      (month>=monthMax?' disabled':'')+'>&#8250;</button></div><div class="cal-grid">';
+  ['M','T','W','T','F','S','S'].forEach(function(day){h+='<span class="cal-weekday">'+day+'</span>';});
+  for(var i=0;i<offset;i++)h+='<span></span>';
+  for(var day=1;day<=count;day++){
+    var key=year*10000+(m+1)*100+day,chosen=key===selected,
+      classes='cal-day'+(key>=calendarDraftStart&&key<=calendarDraftEnd?' in-range':'')+(chosen?' selected':'');
+    h+='<button type="button" class="'+classes+'" data-cal-day="'+side+'-'+key+'" aria-label="'+label+' '+day+' '+MON[m]+' '+year+
+      '" aria-pressed="'+chosen+'" onclick="calendarPick(\''+side+'\','+key+')"'+(key>max?' disabled':'')+'>'+day+'</button>';
+  }
+  return h+'</div></div>';
+}
+function calendarDraw(focus){
+  var dialog=document.getElementById('calendar-dialog'),invalid=calendarDraftStart>calendarDraftEnd;
+  dialog.querySelector('.cal-panels').innerHTML=calendarPanel('start',calendarViewStart,calendarDraftStart)+calendarPanel('end',calendarViewEnd,calendarDraftEnd);
+  dialog.querySelector('.cal-error').hidden=!invalid;
+  dialog.querySelector('[type="submit"]').disabled=invalid;
+  if(focus){var target=dialog.querySelector(focus);if(target&&!target.disabled)target.focus();}
+}
+function calendarStep(side,dir){
+  var current=side==='start'?calendarViewStart:calendarViewEnd,d=dDate(current),next=dKey(new Date(d.getFullYear(),d.getMonth()+dir,1));
+  if(next<20000101||next>calendarMonth(calendarMax()))return;
+  if(side==='start')calendarViewStart=next;else calendarViewEnd=next;
+  calendarDraw('[data-cal-nav="'+side+'-'+(dir<0?'prev':'next')+'"]');
+}
+function calendarPick(side,day){
+  if(side==='start')calendarDraftStart=day;else calendarDraftEnd=day;
+  calendarDraw('[data-cal-day="'+side+'-'+day+'"]');
+}
+function calendarApply(e){
+  e.preventDefault();if(calendarDraftStart>calendarDraftEnd)return;
+  document.getElementById('calendar-dialog').close();calendarSet(calendarDraftStart,calendarDraftEnd);
+}
 function calendarDialog(){
   calendarDefaults();
   var dialog=document.getElementById('calendar-dialog');
   if(!dialog){
     dialog=document.createElement('dialog');dialog.id='calendar-dialog';dialog.className='calendar-dialog';
-    dialog.innerHTML='<form><h2>Select date range</h2><label>From <input name="from" type="date" required min="2000-01-01"></label>'+
-      '<label>To <input name="to" type="date" required min="2000-01-01"></label><div class="actions">'+
-      '<button type="button" onclick="this.closest(\'dialog\').close()">Cancel</button><button type="submit">Apply</button></div></form>';
+    dialog.setAttribute('aria-labelledby','calendar-title');
+    dialog.innerHTML='<form onsubmit="calendarApply(event)"><h2 id="calendar-title">Select date range</h2><div class="cal-panels"></div>'+
+      '<div class="cal-error" role="alert" hidden>End date must not be before start date.</div><div class="actions">'+
+      '<button class="btn" type="button" onclick="this.closest(\'dialog\').close()">Cancel</button><button class="btn pri" type="submit">Apply</button></div></form>';
     document.body.appendChild(dialog);
-    dialog.querySelector('form').addEventListener('submit',function(e){
-      e.preventDefault();var from=this.elements.from,to=this.elements.to;
-      to.setCustomValidity(from.value>to.value?'End date must not be before start date.':'');
-      if(!this.reportValidity())return;
-      calendarStart=Number(from.value.replace(/-/g,''));calendarEnd=Number(to.value.replace(/-/g,''));
-      try{localStorage.setItem('calendarRange',calendarStart+','+calendarEnd);}catch(e){}
-      dialog.close();hSel=null;if(lastData)render(lastData);
+    dialog.addEventListener('click',function(e){
+      var r=dialog.getBoundingClientRect();
+      if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close();
     });
-    dialog.querySelector('[name="to"]').addEventListener('input',function(){this.setCustomValidity('');});
-    dialog.querySelector('[name="from"]').addEventListener('input',function(){dialog.querySelector('[name="to"]').setCustomValidity('');});
   }
-  var from=dialog.querySelector('[name="from"]'),to=dialog.querySelector('[name="to"]');
-  from.max=to.max=calendarISO(todayKey());from.value=calendarISO(calendarStart);to.value=calendarISO(calendarEnd);to.setCustomValidity('');
+  calendarDraftStart=calendarStart;calendarDraftEnd=calendarEnd;
+  calendarViewStart=calendarMonth(calendarStart);calendarViewEnd=calendarMonth(calendarEnd);calendarDraw();
   if(!dialog.open)dialog.showModal();
 }
 var tariffDays={},tariffClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',hourCycle:'h23'});
@@ -700,6 +762,12 @@ function billingLegend(value,unavailable,partial){
     '<span class="billing-total">Estimated cost <b>\u00a3'+f(value.bd+value.bn+value.bs,2)+'</b></span>'+
     (partial?'<span>Available data only</span>':'');
 }
+function calendarControls(calendar,billing){
+  if(!calendar&&!billing)return '';
+  return '<div class="calendar-range">'+(calendar?'<button class="btn" type="button" onclick="calendarDialog()">'+
+    (calendarChosen?'Change dates':'Choose dates')+'</button>':'')+
+    (billing?'<button class="btn" type="button" onclick="currentBill()">Current bill</button>':'')+'</div>';
+}
 function wHasBefore(e){var ds=(hist&&hist.days)||[];return ds.length>0&&ds[0]<=addDays(e,-7);}   // any day before this week?
 function wStep(dir){var t=todayKey(),e=wEnd||t,ne=addDays(e,7*dir);
   if(dir<0&&!wHasBefore(e))return;if(dir>0&&ne>=t)ne=0;wEnd=ne;hSel=null;if(lastData)render(lastData);}
@@ -719,8 +787,7 @@ function dayTot(n){var d;
 function overviewBars(items,title,prev,next,step,period,msg,partial,series,chargeDays){
   var billing=series===PERIOD_SERIES.billing,grid=series===PERIOD_SERIES.grid,
     billMissing=false,billAny=false,billTotals={bd:0,bn:0,bs:chargeDays*BILLING_RATES.standing},
-    h=chHead2(title,prev,next,step,period,ovSeg())+
-      (period==='calendar'?'<div class="calendar-range"><button type="button" onclick="calendarDialog()">Choose dates</button></div>':''),n=items.length,W=chWidth(),
+    h=chHead2(title,prev,next,step,period,ovSeg())+calendarControls(period==='calendar',billing),n=items.length,W=chWidth(),
     H=138,L=period==='year'?58:34,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B,max=0,
     sums=series.map(function(){return 0;}),counts=series.map(function(){return 0;}),v,
     rateDay=0,rateNight=0,rateMissing=false;
@@ -849,7 +916,7 @@ function calendarChart(kind){
     calendarDefaults();
     var today=todayKey(),first=calendarStart,last=calendarEnd,entries={},msg='',items=[],partial=false,
       count=standingDays(first,last,last),group=count<=62?'day':count<=730?'month':'year',
-      firstYear=Math.floor(first/10000),lastYear=Math.floor(last/10000),year;
+      firstYear=Math.floor(first/10000),lastYear=Math.floor(Math.min(last,today)/10000),year;
     for(year=firstYear;year<=lastYear;year++){
       var entry=summaryYears[year];
       if(!entry||(entry.error&&Date.now()-entry.at>60000))entry=hist?summaryFor(year):null;
@@ -866,7 +933,7 @@ function calendarChart(kind){
         items.push(current);
       }
       if(n<=today)current.chargeDays++;
-      var val=msg?null:n===today?dayTot(n):entries[Math.floor(n/10000)].days[n];
+      var val=msg||n>today?null:n===today?dayTot(n):entries[Math.floor(n/10000)].days[n];
       if(n<=today&&!val)partial=true;
       if(val&&(kind==='grid'?(val.i==null||val.e==null):kind==='billing'?val.i==null:val[kind]==null))partial=true;
       if(val){
@@ -953,7 +1020,7 @@ function gridChart(){
 }
 function billingChart(){
   if(ovPeriod!=='d')return ovPeriod==='w'?weekChart('billing'):ovPeriod==='calendar'?calendarChart('billing'):periodChart('billing');
-  var cd=chDay(),d=cd.d,h=chHead('Billing '+dayName(cd.day),cd.iv,ovSeg()),
+  var cd=chDay(),d=cd.d,h=chHead('Billing '+dayName(cd.day),cd.iv,ovSeg())+calendarControls(false,true),
     rates=tariffSplit(cd.day,d.i,d.step),win=tariffWindow(cd.day),costs=billingValues(rates?{id:rates.day,inight:rates.night}:null,1),
     n=d.s.length,W=chWidth(),H=138,L=44,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B,values=[],max=0;
   for(var k=0;k<n;k++){
