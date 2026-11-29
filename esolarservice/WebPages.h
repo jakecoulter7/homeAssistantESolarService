@@ -160,8 +160,8 @@ base=snap();update();
 )SETUPTAIL";
 
 static const char DASH_CSS[] = R"rawliteral(
-:root{--sun:#e59a00;--pos:#1f9d62;--imp:#086b3b;--exp:#d9341f;--neg:#d9341f;--bat:#1a6fd6;--day:#9564d4;--night:#d8b4fe}
-@media(prefers-color-scheme:dark){:root{--sun:#ffb62e;--pos:#3ccf8e;--imp:#14874d;--exp:#ff5a45;--neg:#ff5a45;--bat:#6aa9ff}}
+:root{--sun:#e59a00;--pos:#1f9d62;--imp:#d9341f;--exp:#086b3b;--neg:#d9341f;--bat:#1a6fd6;--day:#9564d4;--night:#d8b4fe}
+@media(prefers-color-scheme:dark){:root{--sun:#ffb62e;--pos:#3ccf8e;--imp:#ff5a45;--exp:#14874d;--neg:#ff5a45;--bat:#6aa9ff}}
 :root{--hh:calc(56px + env(safe-area-inset-top,0px))}
 .top b{font-size:20px}
 .top .ghost{padding:5px 10px;font-size:13px}
