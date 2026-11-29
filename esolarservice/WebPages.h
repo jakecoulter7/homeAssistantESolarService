@@ -238,6 +238,8 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .chart .seg button.on{background:var(--ink);color:var(--surf);font-weight:600}
 @media(max-width:420px){.chart .ch{gap:4px}.chart .hb{width:24px;flex:0 0 24px}.chart .seg button{font-size:11px;padding:0 3px}}
 .calendar-range{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.calendar-range .cycle-settings{padding:7px;line-height:1}
+.calendar-range .cycle-settings svg{display:block;width:18px;height:18px;margin:0;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .calendar-dialog{width:min(720px,calc(100% - 24px));max-width:none;max-height:calc(100% - 24px);padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--surf);color:var(--ink);font:inherit}
 .calendar-dialog::backdrop{background:rgba(0,0,0,.5)}
 .calendar-dialog h2{margin:0 0 16px;font-size:21px;line-height:1.2}
@@ -257,6 +259,11 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .calendar-dialog .cal-day:disabled{color:var(--mut);opacity:.35;cursor:default}
 .calendar-dialog .cal-error{color:var(--on);font-size:13px;margin:12px 0 0}
 .calendar-dialog .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.cycle-dialog{width:min(480px,calc(100% - 24px))}
+.cycle-dialog .cycle-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.cycle-dialog label{display:block;font-size:14px;font-weight:600;margin:0 0 12px}
+.cycle-dialog input[type="number"],.cycle-dialog input[type="time"]{display:block;width:100%;margin-top:5px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surf);color:var(--ink);font:inherit}
+.cycle-dialog .cycle-end-day{display:flex;gap:8px;align-items:center;font-weight:400}
 @media(max-width:520px){.calendar-dialog{padding:12px}.calendar-dialog .cal-panels{gap:6px}.calendar-dialog .cal-panel{padding:6px}.calendar-dialog .cal-date,.calendar-dialog .cal-nav{font-size:12px}.calendar-dialog .cal-day{font-size:12px}.calendar-dialog .cal-weekday{font-size:10px}.calendar-dialog .cal-nav button{width:25px;height:25px}}
 .chart rect.wb{fill-opacity:.35;stroke-width:1.2}
 .chart rect.wb.cp{fill:var(--pos);stroke:var(--pos)}.chart rect.wb.cc{fill:var(--sun);stroke:var(--sun)}.chart rect.wb.cf{fill:var(--bat);stroke:var(--bat)}
@@ -539,7 +546,7 @@ function chHead2(t,pOk,nOk,fn,what,seg){return '<section class="card chart" styl
     '<button class="hb" onclick="'+fn+'(1)"'+(nOk?'':' disabled')+' aria-label="Next '+what+'">&#8250;</button></div>'+(seg?'<div class="l cht">'+t+'</div>':'');}
 function chHead(t,iv,seg){return chHead2(t,iv>0,!!hView,'hStep','day',seg);}
 // Overview period is remembered in this browser.
-var ovPeriod='d',wEnd=0,curW=null,monthView=0,yearView=0,summaryYears={},calendarStart=0,calendarEnd=0,calendarChosen=false;
+var ovPeriod='d',wEnd=0,curW=null,monthView=0,yearView=0,summaryYears={},calendarStart=0,calendarEnd=0,calendarChosen=false,calendarWindow=null;
 try{var savedPeriod=localStorage.getItem('ovMode');if(['d','w','m','y','calendar'].indexOf(savedPeriod)>=0)ovPeriod=savedPeriod;}catch(e){}
 function ovSeg(){return '<span class="seg" role="group" aria-label="Overview period">'+
     [['d','Day'],['w','Week'],['m','Month'],['y','Year'],['calendar','Calendar']].map(function(a){
@@ -609,6 +616,25 @@ function dKey(t){return t.getFullYear()*10000+(t.getMonth()+1)*100+t.getDate();}
 function addDays(n,k){var t=dDate(n);t.setDate(t.getDate()+k);return dKey(t);}
 function todayKey(){return (hist&&hist.day)||dKey(new Date());}
 function calendarMax(){var t=dDate(todayKey());return dKey(new Date(t.getFullYear(),t.getMonth()+2,0));}
+function billingValid(c){
+  return c&&Number.isInteger(c.startDay)&&c.startDay>=1&&c.startDay<=28&&Number.isInteger(c.endDay)&&c.endDay>=1&&c.endDay<=28&&
+    Number.isInteger(c.startTime)&&c.startTime>=0&&c.startTime<1440&&Number.isInteger(c.endTime)&&c.endTime>=0&&c.endTime<=1440;
+}
+function billingLoad(){
+  try{var saved=localStorage.getItem('billingCycle');if(saved){var c=JSON.parse(saved);if(billingValid(c))return c;console.warn('Invalid saved billing cycle');}}
+  catch(e){console.warn('Unable to load billing cycle:',e);}
+  return {startDay:4,endDay:3,startTime:0,endTime:1440};
+}
+var billingConfig=billingLoad();
+function billingOrdinal(n){return n+(n%100>=11&&n%100<=13?'th':n%10===1?'st':n%10===2?'nd':n%10===3?'rd':'th');}
+function billingCycle(c,day,minute){
+  var now=dDate(day),first=new Date(now.getFullYear(),now.getMonth(),c.startDay);
+  if(day<dKey(first)||(day===dKey(first)&&minute<c.startTime))first.setMonth(first.getMonth()-1);
+  var last=new Date(first.getFullYear(),first.getMonth(),c.endDay);
+  if(c.endDay<c.startDay||(c.endDay===c.startDay&&c.endTime<=c.startTime))last.setMonth(last.getMonth()+1);
+  return {first:dKey(first),endDay:dKey(last),last:c.endTime===0?addDays(dKey(last),-1):dKey(last),
+    startTime:c.startTime,endTime:c.endTime,skipFirst:c.startDay===c.endDay&&c.endTime>0&&c.endTime<=c.startTime};
+}
 function calendarDefaults(){
   if(calendarStart&&calendarEnd)return;
   try{
@@ -616,22 +642,70 @@ function calendarDefaults(){
     if(parts&&parts.length===2&&/^\d{8}$/.test(parts[0])&&/^\d{8}$/.test(parts[1])){
       var first=Number(parts[0]),last=Number(parts[1]);
       if(first>=20000101&&first<=last&&last<=calendarMax()&&dKey(dDate(first))===first&&dKey(dDate(last))===last){
-        calendarStart=first;calendarEnd=last;calendarChosen=true;return;
+        calendarStart=first;calendarEnd=last;calendarChosen=true;
+        var storedWindow=localStorage.getItem('calendarWindow');calendarWindow=null;
+        if(storedWindow){try{var w=JSON.parse(storedWindow);
+          if(w&&w.first===first&&w.last===last&&Number.isInteger(w.startTime)&&w.startTime>=0&&w.startTime<1440&&
+            Number.isInteger(w.endTime)&&w.endTime>=0&&w.endTime<=1440&&w.endDay===(w.endTime===0?addDays(last,1):last)&&
+            typeof w.skipFirst==='boolean')calendarWindow=w;else console.warn('Invalid saved billing window');
+        }catch(e){console.warn('Unable to load billing window:',e);}}
+        return;
       }
     }
   }catch(e){}
   calendarEnd=todayKey();calendarStart=addDays(calendarEnd,-6);
 }
 function calendarISO(n){var s=String(n);return s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8);}
-function calendarSet(first,last){
-  calendarStart=first;calendarEnd=last;calendarChosen=true;ovPeriod='calendar';hSel=null;
-  try{localStorage.setItem('calendarRange',first+','+last);localStorage.setItem('ovMode','calendar');}catch(e){}
+function calendarSet(first,last,window){
+  calendarStart=first;calendarEnd=last;calendarChosen=true;calendarWindow=window||null;ovPeriod='calendar';hSel=null;
+  try{localStorage.setItem('calendarRange',first+','+last);localStorage.setItem('ovMode','calendar');
+    if(calendarWindow)localStorage.setItem('calendarWindow',JSON.stringify(calendarWindow));else localStorage.removeItem('calendarWindow');}
+  catch(e){console.error('Unable to save date range:',e);alert('Unable to save the date range in this browser.');}
   if(lastData)render(lastData);
 }
 function currentBill(){
-  var t=dDate(todayKey()),first=new Date(t.getFullYear(),t.getMonth()-(t.getDate()<4?1:0),4),
-    last=new Date(first.getFullYear(),first.getMonth()+1,3);
-  calendarSet(dKey(first),dKey(last));
+  var clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()),
+    hour=0,minute=0;
+  clock.forEach(function(p){if(p.type==='hour')hour=Number(p.value);if(p.type==='minute')minute=Number(p.value);});
+  var cycle=billingCycle(billingConfig,todayKey(),hour*60+minute);
+  calendarSet(cycle.first,cycle.last,cycle);
+}
+function billingTime(minutes){return ('0'+Math.floor(minutes/60)).slice(-2)+':'+('0'+minutes%60).slice(-2);}
+function billingSettings(){
+  var dialog=document.getElementById('billing-settings');
+  if(!dialog){
+    dialog=document.createElement('dialog');dialog.id='billing-settings';dialog.className='calendar-dialog cycle-dialog';
+    dialog.setAttribute('aria-labelledby','billing-settings-title');
+    dialog.innerHTML='<form onsubmit="billingSave(event)"><h2 id="billing-settings-title">Billing cycle</h2><div class="cycle-fields">'+
+      '<div><label>Start day <input name="startDay" type="number" min="1" max="28" required></label>'+
+      '<label>Start time <input name="startTime" type="time" step="60" required></label></div>'+
+      '<div><label>End day <input name="endDay" type="number" min="1" max="28" required></label>'+
+      '<label>End time <input name="endTime" type="time" step="60" required></label>'+
+      '<label class="cycle-end-day"><input name="endOfDay" type="checkbox" onchange="billingEndToggle(this.form)"> End of day</label></div></div>'+
+      '<div class="actions"><button class="btn" type="button" onclick="this.closest(\'dialog\').close()">Cancel</button>'+
+      '<button class="btn pri" type="submit">Save</button></div></form>';
+    document.body.appendChild(dialog);
+    dialog.addEventListener('click',function(e){var r=dialog.getBoundingClientRect();
+      if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close();});
+  }
+  var form=dialog.querySelector('form');
+  form.elements.startDay.value=billingConfig.startDay;form.elements.endDay.value=billingConfig.endDay;
+  form.elements.startTime.value=billingTime(billingConfig.startTime);
+  form.elements.endOfDay.checked=billingConfig.endTime===1440;
+  form.elements.endTime.value=billingTime(billingConfig.endTime===1440?0:billingConfig.endTime);
+  billingEndToggle(form);if(!dialog.open)dialog.showModal();
+}
+function billingEndToggle(form){form.elements.endTime.disabled=form.elements.endOfDay.checked;}
+function billingSave(e){
+  e.preventDefault();var form=e.target;
+  function minutes(value){var p=value.split(':');return Number(p[0])*60+Number(p[1]);}
+  var c={startDay:Number(form.elements.startDay.value),endDay:Number(form.elements.endDay.value),
+    startTime:minutes(form.elements.startTime.value),endTime:form.elements.endOfDay.checked?1440:minutes(form.elements.endTime.value)};
+  if(!form.reportValidity()||!billingValid(c))return;
+  try{localStorage.setItem('billingCycle',JSON.stringify(c));}
+  catch(err){console.error('Unable to save billing cycle:',err);alert('Unable to save the billing cycle in this browser.');return;}
+  billingConfig=c;document.getElementById('billing-settings').close();
+  if(ovPeriod==='calendar'&&calendarWindow)currentBill();else if(lastData)render(lastData);
 }
 var calendarDraftStart=0,calendarDraftEnd=0,calendarViewStart=0,calendarViewEnd=0;
 function calendarMonth(n){var d=dDate(n);return dKey(new Date(d.getFullYear(),d.getMonth(),1));}
@@ -766,7 +840,9 @@ function calendarControls(calendar,billing){
   if(!calendar&&!billing)return '';
   return '<div class="calendar-range">'+(calendar?'<button class="btn" type="button" onclick="calendarDialog()">'+
     (calendarChosen?'Change dates':'Choose dates')+'</button>':'')+
-    (billing?'<button class="btn" type="button" onclick="currentBill()">Current bill</button>':'')+'</div>';
+    (billing?'<button class="btn" type="button" onclick="currentBill()">Billing Cycle '+billingOrdinal(billingConfig.startDay)+'\u2013'+billingOrdinal(billingConfig.endDay)+'</button>'+
+      '<button class="btn cycle-settings" type="button" aria-label="Billing cycle settings" onclick="billingSettings()">'+
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M19.07 4.93l-1.42 1.42M6.35 17.65l-1.42 1.42"/><circle cx="12" cy="12" r="7"/></svg></button>':'')+'</div>';
 }
 function wHasBefore(e){var ds=(hist&&hist.days)||[];return ds.length>0&&ds[0]<=addDays(e,-7);}   // any day before this week?
 function wStep(dir){var t=todayKey(),e=wEnd||t,ne=addDays(e,7*dir);
@@ -837,6 +913,7 @@ function overviewBars(items,title,prev,next,step,period,msg,partial,series,charg
     series.map(function(s,j){return '<span><i class="'+s.cls+'"></i>'+s.label+' <b>'+kwh(j)+' kWh</b></span>';}).join('')+
     (grid?importLegend(rateMissing?null:rateDay,rateMissing?null:rateNight,
       !msg&&counts[0]?sums[0]:null):'')+(some&&partial?'<span>Available data only</span>':'');
+  if(!msg&&items.some(function(item){return item.approximate;}))lg+='<span>Boundary times estimated</span>';
   return h+g+'<div class="lgd">'+lg+'</div></section>';
 }
 var PERIOD_SERIES={
@@ -912,6 +989,28 @@ function periodChart(kind){
   var last=isMonth?year*10000+(date.getMonth()+1)*100+new Date(year,date.getMonth()+1,0).getDate():year*10000+1231;
   return overviewBars(items,title,ds.length>0&&ds[0]<first,next,'periodStep',isMonth?'month':'year',msg,partial,PERIOD_SERIES[kind],standingDays(first,last,today));
 }
+function calendarReadings(d,k){
+  if(d.s[k]==null)return {p:null,c:null,i:null,e:null};
+  return {p:d.p&&d.p[k]!=null?d.p[k]:0,c:d.s[k]+d.b[k]+d.g[k],
+    i:d.i&&d.i[k]!=null?d.i[k]:null,e:d.e&&d.e[k]!=null?d.e[k]:null};
+}
+function calendarSlice(day,d,from,to){
+  var total={p:null,c:null,i:null,e:null,id:0,inight:0},win=tariffWindow(day),missingRate=false,any=false;
+  for(var k=0;k<d.s.length;k++){
+    var left=Math.max(from,k*d.step),right=Math.min(to,(k+1)*d.step);
+    if(right<=left)continue;
+    var values=calendarReadings(d,k),duration=(right-left)/60000;
+    ['p','c','i','e'].forEach(function(key){if(values[key]!=null){
+      total[key]=(total[key]==null?0:total[key])+values[key]*duration;any=true;}});
+    if(values.i!=null){
+      if(win.repeated&&left<120&&right>60)missingRate=true;
+      var night=Math.max(0,Math.min(right,win.end*60)-Math.max(left,win.start*60))/60000;
+      total.inight+=values.i*night;total.id+=values.i*(duration-night);
+    }
+  }
+  if(total.i==null||missingRate){total.id=null;total.inight=null;}
+  return any?total:null;
+}
 function calendarChart(kind){
     calendarDefaults();
     var today=todayKey(),first=calendarStart,last=calendarEnd,entries={},msg='',items=[],partial=false,
@@ -924,6 +1023,17 @@ function calendarChart(kind){
       if(!entry||entry.loading){msg='Loading\u2026';break;}
       if(entry.error){msg='Unable to load history';break;}
     }
+    if(calendarWindow&&!msg){
+      [first,last].forEach(function(n){
+        var from=n===first?calendarWindow.startTime:0,to=n===last&&calendarWindow.endTime!==0?calendarWindow.endTime:1440;
+        if(n>today||from===0&&to===1440)return;
+        if(n===today){if(!hist||!hist.s)msg='Loading\u2026';return;}
+        var entry=entries[Math.floor(n/10000)];
+        if(!entry||!entry.days[n])return;
+        if(hOld[n]==null)loadOld(n);
+        if(hOld[n]!=='x'&&typeof hOld[n]!=='object')msg='Loading\u2026';
+      });
+    }
     var current=null;
     for(var n=first;n<=last;n=addDays(n,1)){
       var dt=dDate(n),key=group==='day'?n:group==='month'?Math.floor(n/100):Math.floor(n/10000);
@@ -932,8 +1042,16 @@ function calendarChart(kind){
         current={key:key,n:n,t:null,chargeDays:0,axis:group==='day'?dt.getDate()+'/'+(dt.getMonth()+1):label,label:label,rateMissing:false};
         items.push(current);
       }
-      if(n<=today)current.chargeDays++;
+      if(n<=today&&!(calendarWindow&&n===first&&calendarWindow.skipFirst))current.chargeDays++;
       var val=msg||n>today?null:n===today?dayTot(n):entries[Math.floor(n/10000)].days[n];
+      if(val&&calendarWindow){
+        var from=n===first?calendarWindow.startTime:0,to=n===last&&calendarWindow.endTime!==0?calendarWindow.endTime:1440;
+        if(from!==0||to!==1440){
+          var data=n===today?hist:hOld[n];
+          val=data&&typeof data==='object'?calendarSlice(n,data,from,to):null;
+          if(val&&(from%data.step||to%data.step))current.approximate=true;
+        }
+      }
       if(n<=today&&!val)partial=true;
       if(val&&(kind==='grid'?(val.i==null||val.e==null):kind==='billing'?val.i==null:val[kind]==null))partial=true;
       if(val){
@@ -948,8 +1066,10 @@ function calendarChart(kind){
     }
     items.forEach(function(item){if(item.t&&item.rateMissing){item.t.id=null;item.t.inight=null;}});
     var title=(kind==='p'?'Solar production':kind==='c'?'Consumption':kind==='billing'?'Billing':'Grid import & export')+
-      ' '+calendarISO(first)+' \u2013 '+calendarISO(last);
-    return overviewBars(items,title,false,false,'periodStep','calendar',msg,partial,PERIOD_SERIES[kind],standingDays(first,last,today));
+      ' '+calendarISO(first)+(calendarWindow?' '+billingTime(calendarWindow.startTime):'')+' \u2013 '+
+      calendarISO(calendarWindow?calendarWindow.endDay:last)+(calendarWindow?' '+billingTime(calendarWindow.endTime):'');
+    var chargeDays=items.reduce(function(sum,item){return sum+item.chargeDays;},0);
+    return overviewBars(items,title,false,false,'periodStep','calendar',msg,partial,PERIOD_SERIES[kind],chargeDays);
 }
 // Battery charge level over the day (c = 0.1 %, null = no reading), same day as the chart above
 function consChart(){
