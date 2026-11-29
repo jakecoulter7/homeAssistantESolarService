@@ -616,8 +616,12 @@ function importClass(day,step,k){
   if(!win||(win.repeated&&hour>=1&&hour<2))return 'ci';
   return 'ci '+(hour>=win.start&&hour<win.end?'cin':'cid');
 }
-function importLegend(){
-  return '<span><i class="cid"></i>Daytime import <i class="cin"></i>Nighttime import</span>';
+function importLegend(day,night,total){
+  if(total!=null&&(day==null||night==null))return '<span>Tariff breakdown unavailable</span>';
+  function reading(value){return total==null?'\u2013 kWh (\u2013)':
+    f(value,1)+' kWh ('+(total>0?f(100*value/total,0)+'%':'\u2013')+')';}
+  return '<span><i class="cid"></i>Daytime import <b>'+reading(day)+'</b></span>'+
+    '<span><i class="cin"></i>Nighttime import <b>'+reading(night)+'</b></span>';
 }
 function tariffMarkers(win,L,pw,n,step,T,bottom){
   return [win.start,win.end].map(function(hour){var x=L+pw*hour*60/(n*step);
@@ -671,10 +675,15 @@ function overviewBars(items,title,prev,next,step,period,msg,partial,series,charg
     billMissing=false,billAny=false,billTotals={bd:0,bn:0,bs:chargeDays*BILLING_RATES.standing},
     h=chHead2(title,prev,next,step,period,ovSeg()),n=items.length,W=chWidth(),
     H=138,L=period==='year'?58:34,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B,max=0,
-    sums=series.map(function(){return 0;}),counts=series.map(function(){return 0;}),v;
+    sums=series.map(function(){return 0;}),counts=series.map(function(){return 0;}),v,
+    rateDay=0,rateNight=0,rateMissing=false;
   function value(item){return billing?billingItem(item):item.t;}
   items.forEach(function(item){
     var x=value(item);
+    if(grid&&x&&x.i!=null){
+      if(x.id==null||x.inight==null)rateMissing=true;
+      else{rateDay+=x.id;rateNight+=x.inight;}
+    }
     if(billing){if(item.t&&item.t.i!=null&&(!x||x.bd==null||x.bn==null))billMissing=true;
       if(!x||x.bd==null||x.bn==null){if(item.chargeDays>0)partial=true;}
       else{billAny=true;billTotals.bd+=x.bd;billTotals.bn+=x.bn;}}
@@ -712,7 +721,8 @@ function overviewBars(items,title,prev,next,step,period,msg,partial,series,charg
   var lg=billing?billingLegend(billAny&&!billMissing&&!msg?billTotals:null,
     msg||(billMissing?'Tariff breakdown unavailable':'No billing history available'),partial):
     series.map(function(s,j){return '<span><i class="'+s.cls+'"></i>'+s.label+' <b>'+kwh(j)+' kWh</b></span>';}).join('')+
-    (grid?importLegend():'')+(some&&partial?'<span>Available data only</span>':'');
+    (grid?importLegend(rateMissing?null:rateDay,rateMissing?null:rateNight,
+      !msg&&counts[0]?sums[0]:null):'')+(some&&partial?'<span>Available data only</span>':'');
   return h+g+'<div class="lgd">'+lg+'</div></section>';
 }
 var PERIOD_SERIES={
@@ -826,7 +836,8 @@ function gridChart(){
   var n=d.s.length,W=chWidth(),H=138,L=34,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B,max=0,im=0,ex=0,i,v;
   function I(k){return d.i&&d.i[k]!=null?d.i[k]:null;}
   function E(k){return d.e&&d.e[k]!=null?d.e[k]:null;}
-  var anyI=false,anyE=false,partial=false,win=cd.day?tariffWindow(cd.day):null;
+  var anyI=false,anyE=false,partial=false,win=cd.day?tariffWindow(cd.day):null,
+    rates=tariffSplit(cd.day,d.i,d.step);
   for(i=0;i<n;i++){
     if(I(i)!=null){max=Math.max(max,I(i));im+=I(i);anyI=true;}else if(d.s[i]!=null)partial=true;
     if(E(i)!=null){max=Math.max(max,E(i));ex+=E(i);anyE=true;}else if(d.s[i]!=null)partial=true;
@@ -850,7 +861,8 @@ function gridChart(){
   var kwh=function(w,any){return cd.msg||!any?'–':f(w*d.step/60000,1);};
   var lg='<span><i class="ci"></i>Grid import <b>'+kwh(im,anyI)+' kWh</b></span>'+
     '<span><i class="ce"></i>Grid export <b>'+kwh(ex,anyE)+' kWh</b></span>'+
-    importLegend()+((anyI||anyE)&&partial?'<span>Partial history</span>':'');
+    importLegend(rates?rates.day:null,rates?rates.night:null,
+      !cd.msg&&anyI?im*d.step/60000:null)+((anyI||anyE)&&partial?'<span>Partial history</span>':'');
   return h+g+'<div class="lgd">'+lg+'</div></section>';
 }
 function billingChart(){

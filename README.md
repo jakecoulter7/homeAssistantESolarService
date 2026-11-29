@@ -45,7 +45,8 @@ and monthly daily totals, or a calendar year's monthly totals. The ‹ › arrow
 These views use available recorded history only (a year of days is kept by default); missing days are not
 reconstructed. The power-flow production total uses the same recorded solar history as today's production chart.
 The Home Assistant add-on shows daytime grid import in dark red, nighttime import in light red,
-and export in green. Week/month/year import bars stack the recorded day/night energy breakdown;
+and export in green. The import legend shows daytime and nighttime kWh and their percentage of
+recorded import for the selected period. Week/month/year import bars stack that energy breakdown;
 import remains plain red where that breakdown is unavailable. A separate **Billing** chart
 shows spending in pounds, with dark-purple day rate, light-purple night rate and grey standing charges.
 Use **Day / Week / Month / Year** on any energy or billing chart to switch the synchronized period.
