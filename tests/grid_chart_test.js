@@ -250,12 +250,13 @@ context.localStorage = {
   removeItem: (key) => storage.delete(key),
 };
 context.lastData = null;
+context.billingMinute = () => 1320;
 for (const [today, start, end] of [
-  [20261129, 20261104, 20261203],
-  [20261201, 20261104, 20261203],
-  [20261204, 20261204, 20270103],
-  [20260303, 20260204, 20260303],
-  [20240303, 20240204, 20240303],
+  [20261129, 20261104, 20261204],
+  [20261201, 20261104, 20261204],
+  [20261204, 20261204, 20270104],
+  [20260303, 20260204, 20260304],
+  [20240303, 20240204, 20240304],
 ]) {
   context.hist.day = today;
   context.currentBill();
@@ -274,7 +275,7 @@ context.calendarStart = 0;
 context.calendarEnd = 0;
 context.calendarDefaults();
 assert.equal(context.calendarStart, 20240204);
-assert.equal(context.calendarEnd, 20240303);
+assert.equal(context.calendarEnd, 20240304);
 context.calendarDraftStart = 20240204;
 context.calendarDraftEnd = 20240303;
 assert.match(context.calendarPanel('start', 20240201, 20240204), /From 29 Feb 2024/);
@@ -287,8 +288,8 @@ context.summaryFor = (year) => { throw new Error(`Unexpected summary request for
 context.dayTot = () => ({ p: 1, c: 2, i: 1, e: 0, id: 0, inight: 1 });
 calendar = context.calendarChart('billing');
 assert.equal(calendar[6], '');
-assert.equal(calendar[9], 27);
-assert.equal(calendar[0].length, 31);
+assert.equal(calendar[9], 26);
+assert.equal(calendar[0].length, 32);
 assert.equal(calendar[0][calendar[0].length - 1].chargeDays, 0);
 
 const custom = { startDay: 4, endDay: 15, monthOffset: 0, startTime: 600, endTime: 900 };
@@ -318,20 +319,34 @@ context.billingDraftStart = 20261104;
 context.billingDraftEnd = 20261205;
 context.billingStartDay = 4;
 context.billingEndDay = 5;
-const draftForm = { elements: { startTime: { value: '00:00' }, endTime: { value: '00:00' }, endOfDay: { checked: false } } };
+const draftForm = { elements: { startTime: { value: '00:00' }, endTime: { value: '00:00' } } };
 assert.equal(context.billingDraftConfig(draftForm).monthOffset, 1);
 context.billingDraftStart = 20250228;
 context.billingDraftEnd = 20250331;
 context.billingStartDay = 31;
 context.billingEndDay = 31;
 assert.equal(context.billingDraftConfig(draftForm).startDay, 31);
+context.billingDraftStart = 20250204;
+context.billingDraftEnd = 20250301;
+context.billingEndDay = 1;
+context.billingLegacyEnd = { shown: 20250301, day: 31 };
+assert.equal(context.billingDraftConfig(draftForm).endDay, 31);
+assert.equal(context.billingDraftConfig(draftForm).endTime, 1440);
+assert.equal(context.billingDraftConfig(draftForm).monthOffset, 0);
+draftForm.elements.endTime.value = '22:00';
+assert.equal(context.billingDraftConfig(draftForm).endDay, 1);
+assert.equal(context.billingDraftConfig(draftForm).endTime, 1320);
+assert.equal(context.billingDraftConfig(draftForm).monthOffset, 1);
 storage.set('billingCycle', JSON.stringify({ startDay: 4, endDay: 5, startTime: 0, endTime: 0 }));
 assert.equal(context.billingLoad().monthOffset, 0);
 storage.set('billingCycle', JSON.stringify({ startDay: 4, endDay: 3, startTime: 0, endTime: 1440 }));
 assert.equal(context.billingLoad().monthOffset, 1);
 storage.delete('billingCycle');
 assert.equal(context.billingLoad().endDay, 4);
-assert.equal(context.billingLoad().endTime, 0);
+assert.equal(context.billingLoad().startTime, 1320);
+assert.equal(context.billingLoad().endTime, 1320);
+assert.equal(context.billingCycle(context.billingLoad(), 20261204, 1319).first, 20261104);
+assert.equal(context.billingCycle(context.billingLoad(), 20261204, 1320).first, 20261204);
 context.billingConfig = { startDay: 30, endDay: 31, monthOffset: 0, startTime: 0, endTime: 0 };
 context.hist.day = 20250228;
 context.billingMinute = () => 0;

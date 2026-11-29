@@ -264,7 +264,6 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .cycle-dialog .cycle-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .cycle-dialog label{display:block;font-size:14px;font-weight:600;margin:0 0 12px}
 .cycle-dialog input[type="time"]{display:block;width:100%;margin-top:5px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surf);color:var(--ink);font:inherit}
-.cycle-dialog .cycle-end-day{display:flex;gap:8px;align-items:center;font-weight:400}
 @media(max-width:520px){.calendar-dialog{padding:12px}.calendar-dialog .cal-panels{gap:6px}.calendar-dialog .cal-panel{padding:6px}.calendar-dialog .cal-date,.calendar-dialog .cal-nav{font-size:12px}.calendar-dialog .cal-day{font-size:12px}.calendar-dialog .cal-weekday{font-size:10px}.calendar-dialog .cal-nav button{width:25px;height:25px}}
 .chart rect.wb{fill-opacity:.35;stroke-width:1.2}
 .chart rect.wb.cp{fill:var(--pos);stroke:var(--pos)}.chart rect.wb.cc{fill:var(--sun);stroke:var(--sun)}.chart rect.wb.cf{fill:var(--bat);stroke:var(--bat)}
@@ -628,7 +627,7 @@ function billingLoad(){
     if(c&&c.monthOffset==null)c.monthOffset=c.endDay<c.startDay||(c.endDay===c.startDay&&c.endTime<=c.startTime)?1:0;
     if(billingValid(c))return c;console.warn('Invalid saved billing cycle');}}
   catch(e){console.warn('Unable to load billing cycle:',e);}
-  return {startDay:4,endDay:4,monthOffset:1,startTime:0,endTime:0};
+  return {startDay:4,endDay:4,monthOffset:1,startTime:1320,endTime:1320};
 }
 var billingConfig=billingLoad();
 function billingDate(year,month,day){return new Date(year,month,Math.min(day,new Date(year,month+1,0).getDate()));}
@@ -682,7 +681,7 @@ function currentBill(){
   calendarSet(cycle.first,cycle.last,cycle);
 }
 function billingTime(minutes){return ('0'+Math.floor(minutes/60)).slice(-2)+':'+('0'+minutes%60).slice(-2);}
-var billingDraftStart=0,billingDraftEnd=0,billingViewStart=0,billingViewEnd=0,billingStartDay=0,billingEndDay=0;
+var billingDraftStart=0,billingDraftEnd=0,billingViewStart=0,billingViewEnd=0,billingStartDay=0,billingEndDay=0,billingLegacyEnd=null;
 function billingSettings(){
   var dialog=document.getElementById('billing-settings');
   if(!dialog){
@@ -690,8 +689,7 @@ function billingSettings(){
     dialog.setAttribute('aria-labelledby','billing-settings-title');
     dialog.innerHTML='<form onsubmit="billingSave(event)"><h2 id="billing-settings-title">Billing cycle</h2><div class="cal-panels"></div><div class="cycle-fields">'+
       '<div><label>Start time <input name="startTime" type="time" step="60" required onchange="billingDraw()"></label></div>'+
-      '<div><label>End time <input name="endTime" type="time" step="60" required onchange="billingDraw()"></label>'+
-      '<label class="cycle-end-day"><input name="endOfDay" type="checkbox" onchange="billingEndToggle(this.form)"> End of day</label></div></div>'+
+      '<div><label>End time <input name="endTime" type="time" step="60" required onchange="billingDraw()"></label></div></div>'+
       '<div class="cal-error" role="alert" hidden>End must be after start and within 12 months.</div><div class="actions"><button class="btn" type="button" onclick="this.closest(\'dialog\').close()">Cancel</button>'+
       '<button class="btn pri" type="submit">Save</button></div></form>';
     document.body.appendChild(dialog);
@@ -700,24 +698,27 @@ function billingSettings(){
   }
   var form=dialog.querySelector('form');
   var cycle=billingCycle(billingConfig,todayKey(),billingMinute());
-  billingDraftStart=cycle.first;billingDraftEnd=cycle.endDay;
-  billingStartDay=billingConfig.startDay;billingEndDay=billingConfig.endDay;
+  billingDraftStart=cycle.first;billingDraftEnd=billingConfig.endTime===1440?addDays(cycle.endDay,1):cycle.endDay;
+  billingStartDay=billingConfig.startDay;billingEndDay=billingConfig.endTime===1440?billingDraftEnd%100:billingConfig.endDay;
+  billingLegacyEnd=billingConfig.endTime===1440?{shown:billingDraftEnd,day:billingConfig.endDay}:null;
   billingViewStart=calendarMonth(billingDraftStart);billingViewEnd=calendarMonth(billingDraftEnd);
   form.elements.startTime.value=billingTime(billingConfig.startTime);
-  form.elements.endOfDay.checked=billingConfig.endTime===1440;
   form.elements.endTime.value=billingTime(billingConfig.endTime===1440?0:billingConfig.endTime);
-  billingEndToggle(form);if(!dialog.open)dialog.showModal();
+  billingDraw();if(!dialog.open)dialog.showModal();
 }
-function billingEndToggle(form){form.elements.endTime.disabled=form.elements.endOfDay.checked;billingDraw();}
 function billingMinutes(value){var p=value.split(':');return Number(p[0])*60+Number(p[1]);}
 function billingDraftConfig(form){
-  var a=dDate(billingDraftStart),b=dDate(billingDraftEnd);
-  return {startDay:billingStartDay,endDay:billingEndDay,monthOffset:(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth(),
-    startTime:billingMinutes(form.elements.startTime.value),endTime:form.elements.endOfDay.checked?1440:billingMinutes(form.elements.endTime.value)};
+  var endTime=billingMinutes(form.elements.endTime.value),
+    legacy=billingLegacyEnd&&billingDraftEnd===billingLegacyEnd.shown&&endTime===0,
+    a=dDate(billingDraftStart),b=dDate(legacy?addDays(billingDraftEnd,-1):billingDraftEnd);
+  return {startDay:billingStartDay,endDay:legacy?billingLegacyEnd.day:billingEndDay,
+    monthOffset:(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth(),
+    startTime:billingMinutes(form.elements.startTime.value),endTime:legacy?1440:endTime};
 }
 function billingDraw(focus){
   var dialog=document.getElementById('billing-settings'),form=dialog.querySelector('form'),c=billingDraftConfig(form),
-    invalid=!billingValid(c)||billingDraftEnd<billingDraftStart||(billingDraftEnd===billingDraftStart&&c.endTime<=c.startTime);
+    invalid=!billingValid(c)||billingDraftEnd<billingDraftStart||
+      (billingDraftEnd===billingDraftStart&&billingMinutes(form.elements.endTime.value)<=c.startTime);
   dialog.querySelector('.cal-panels').innerHTML=calendarPanel('start',billingViewStart,billingDraftStart,true)+calendarPanel('end',billingViewEnd,billingDraftEnd,true);
   dialog.querySelector('.cal-error').hidden=!invalid;dialog.querySelector('[type="submit"]').disabled=invalid;
   if(focus){var target=dialog.querySelector(focus);if(target&&!target.disabled)target.focus();}
@@ -737,7 +738,7 @@ function billingSave(e){
   e.preventDefault();var form=e.target;
   var c=billingDraftConfig(form);
   if(!form.reportValidity()||!billingValid(c)||billingDraftEnd<billingDraftStart||
-    (billingDraftEnd===billingDraftStart&&c.endTime<=c.startTime)){billingDraw();return;}
+    (billingDraftEnd===billingDraftStart&&billingMinutes(form.elements.endTime.value)<=c.startTime)){billingDraw();return;}
   try{localStorage.setItem('billingCycle',JSON.stringify(c));}
   catch(err){console.error('Unable to save billing cycle:',err);alert('Unable to save the billing cycle in this browser.');return;}
   billingConfig=c;document.getElementById('billing-settings').close();

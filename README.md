@@ -47,7 +47,7 @@ up to 730 days, and yearly bars for longer ranges.
 The **Show Billing Cycle** button selects the most recently started billing cycle. Its settings button lets
 you choose example start and end dates on calendars and set their times, saved in the current browser. The
 cycle repeats monthly with the same day numbers and month offset; a day missing from a shorter month uses
-that month's last day. The default runs from midnight on the 4th to midnight at the start of the next 4th.
+that month's last day. The default runs from 22:00 on the 4th to 22:00 on the next 4th.
 Start times are inclusive and end times exclusive. The estimate includes recorded usage and standing charges
 up to today, not future days. A day shared by consecutive cycles is charged to the cycle ending on that day.
 Times falling within a recorded interval use its average and are marked estimated.
