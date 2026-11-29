@@ -12,9 +12,17 @@ opt() { jq -r --arg k "$1" '.[$k] | if . == null then "" else tostring end' "$OP
 LAT=$(opt latitude)
 LON=$(opt longitude)
 SQL=$(opt sql_active)
+SOURCE=$(opt source)
+if [ -z "$SOURCE" ]; then SOURCE=modbus; fi
+CHECK=""
+if [ "$SOURCE" = "home_assistant_check" ]; then
+    SOURCE=home_assistant
+    CHECK=-C
+fi
 
 umask 077
 {
+    echo "source = $SOURCE"
     echo "inverter_host = $(opt inverter_host)"
     echo "inverter_port = 1502"
     echo "poll_seconds = $(opt poll_seconds)"
@@ -41,4 +49,4 @@ umask 077
 
 echo "Starting esolard, settings from the add-on options, data in /data/esolar"
 # -d keeps the chart and day totals in /data, which survives add-on updates
-exec /app/esolard -c "$CONF" -d /data/esolar
+exec /app/esolard -c "$CONF" -d /data/esolar $CHECK

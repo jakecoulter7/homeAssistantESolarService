@@ -6,6 +6,8 @@ RUN apk add --no-cache \
     musl-dev \
     make \
     jq \
+    curl-dev \
+    json-c-dev \
     tzdata \
     linux-headers
 

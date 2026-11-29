@@ -1,7 +1,8 @@
 # eSolar for Linux (esolard)
 
-A small, self-contained monitor for a **SolarEdge** solar installation with battery. It reads the inverter
-locally over **Modbus TCP** and gives you:
+A small monitor for a **SolarEdge** solar installation with battery. By default it reads the inverter
+locally over **Modbus TCP**; the Home Assistant add-on can instead read SolarEdge Modbus Multi entities.
+It gives you:
 
 - an animated **dashboard** in the browser (also works as an iPhone home-screen app),
 - a **JSON** feed with every value (`/json`) for your own apps and scripts,
@@ -9,7 +10,7 @@ locally over **Modbus TCP** and gives you:
 - the **weather** on the dashboard (Open-Meteo, no key needed).
 
 Everything runs on your own network. It doesn't use the SolarEdge cloud or any paid API.
-The program is one C file with no external libraries: only GCC is needed.
+Building the daemon requires GCC, libcurl and json-c development libraries.
 
 <img width="1186" height="1655" alt="image" src="https://github.com/user-attachments/assets/d1e85d33-56f1-455e-938b-6da8747b264f" />
 
@@ -83,25 +84,24 @@ the [setup page](#setup-page); the choice is remembered per browser.
 
 ## Requirements
 
-- A SolarEdge inverter with **Modbus TCP switched on** in SetApp (port 1502 by default).
+- For direct mode, a SolarEdge inverter with **Modbus TCP switched on** in SetApp (port 1502 by default).
 - A Linux machine that is always on, on the same network (tested on **Ubuntu 26.04**; any recent Linux with GCC and systemd works).
 - Optional: a MySQL or MariaDB server for logging, `curl` for fetching the weather over https.
 
-> **Only one Modbus TCP client at a time.** The inverter accepts a single Modbus TCP connection. Make sure
-> no other program (Home Assistant, another logger, an ESP32…) polls the inverter at the same time.
+> **Only one Modbus TCP client at a time.** In direct mode make sure no other program polls the inverter.
+> To let SolarEdge Modbus Multi own that connection, use the add-on's `home_assistant` source instead.
 
 **Your system layout.** The program reads the devices listed in the `DEVICES[]` table near the top of
-`esolard.c`. The default is a leader inverter (Modbus unit 1) with a meter and a battery, and a follower
-inverter (unit 2) behind it over RS485:
+`esolard.c`. The default is a leader inverter (Modbus unit 1) with one meter and one battery:
 
 ```c
 static const DeviceCfg DEVICES[] = {
     { 1, 1, true },    // leader:   meter + battery
-    { 2, 0, false },   // follower: nothing extra
 };
 ```
 
 Change it to match your installation (unit ID, number of meters, battery yes/no), then build again.
+This table applies to direct Modbus mode only.
 
 ---
 
@@ -134,6 +134,49 @@ compile alone does not verify the full Docker image build. For failed Home
 Assistant updates, inspect **Settings > System > Logs > Supervisor**, not
 the app's runtime log, for the image build error.
 
+### Home Assistant entity source
+
+The add-on defaults to `source: modbus`, including when the option is absent in existing installations.
+To use SolarEdge Modbus Multi as the **only inverter client**, set `source` to `home_assistant` in the
+add-on configuration. Stop the add-on before starting SolarEdge Modbus Multi, then start the add-on
+with the new source. The add-on obtains `SUPERVISOR_TOKEN` from Supervisor and
+reads `GET /core/api/states`; it never opens a Modbus connection in this mode. It does not expose the token
+or write inverter settings. This mode requires the Supervisor API; it is not a generic standalone HA URL.
+
+The mapping is fixed to inverter 1, meter 1 and battery 1. Its primary entity IDs are:
+`sensor.solaredge_i1_ac_power`, `sensor.solaredge_i1_ac_energy`,
+`sensor.solaredge_i1_m1_ac_power`, `sensor.solaredge_i1_m1_ac_energy_imported`,
+`sensor.solaredge_i1_m1_ac_energy_exported`, `sensor.solaredge_i1_b1_dc_power`,
+`sensor.solaredge_i1_b1_state_of_energy`, `sensor.solaredge_i1_b1_energy_import` and
+`sensor.solaredge_i1_b1_energy_export`. Enable these entities and retain these IDs in HA.
+Other details use the corresponding `sensor.solaredge_i1_*`, `i1_m1_*` and `i1_b1_*` names;
+unavailable, renamed, non-numeric or wrong-unit entities are `null`. Status uses the entity's
+`status_value` attribute when available.
+Power is expected in W, energy in kWh and state of energy in percent. Grid power is positive for
+export; battery power is positive for charging. Check these units and signs in HA before switching.
+The adapter does not invert values or silently convert units.
+
+For an existing installation, select `home_assistant_check` and start the add-on once before switching.
+It logs the Home Assistant lifetime counters alongside the saved same-day baselines and exits without
+writing chart, daily or SQL data. Compare the differences with the day's known totals; a completed
+check is not proof that the counters match. If a counter or same-day baseline is missing, the check
+fails. Once the counters are verified, select `home_assistant` and start normally.
+
+The same `/data/esolar` daily baselines, chart history and SQL queue are retained across the switch.
+Verify that HA lifetime counters refer to the same physical counters and units as direct Modbus;
+different or reset counters cannot preserve accurate daily totals. Temporary unavailable states do
+not reset same-day baselines; affected live and daily values become null, and incomplete power
+readings are not recorded as chart samples. After a restart, a counter below its saved same-day
+baseline is ignored until it recovers or the day changes. Check the add-on log for API or entity errors.
+
+For the isolated adapter test on Windows, build the local image above, then run:
+
+```powershell
+docker run --rm --network none --add-host supervisor:127.0.0.1 --mount "type=bind,source=$((Get-Location).Path),target=/work" -w /work --entrypoint sh esolarservice-local -c 'gcc -O0 -o /tmp/ha_source_test tests/ha_source_test.c -lm -lpthread -lcurl -ljson-c && /tmp/ha_source_test'
+```
+
+The test uses a mock Supervisor on the container's loopback interface; it does not contact HA.
+
 The app dashboard shows solar production, consumption, grid import, grid
 export and battery level. Import and export are recorded separately from
 version 0.0.33 onward; earlier history is preserved, but those two readings
@@ -141,11 +184,11 @@ cannot be reconstructed for older slots.
 
 ### Standalone Linux service
 
-Put all files in one folder (`esolard.c`, `WebPages.h`, `icon.h`, `Makefile`,
+Put all files in one folder (`esolard.c`, `ha_source.h`, `WebPages.h`, `icon.h`, `Makefile`,
 `esolard.service`, `esolard.conf`) and run:
 
 ```sh
-sudo apt install build-essential
+sudo apt install build-essential libcurl4-openssl-dev libjson-c-dev
 make
 sudo make install                 # program, service, and /etc/esolard.conf (only if it doesn't exist yet)
 sudo nano /etc/esolard.conf       # at least: inverter_host
@@ -184,6 +227,7 @@ systemd hands it to the service read-only.
 
 | Key | Default | Meaning |
 |---|---|---|
+| `source` | `modbus` | `modbus` or `home_assistant` (Supervisor API environment required) |
 | `inverter_host` | | Leader inverter: IP address or DNS name |
 | `inverter_port` | `1502` | Modbus TCP port (see SetApp) |
 | `poll_seconds` | `15` | Time between two readings, 5 … 3600 s |
