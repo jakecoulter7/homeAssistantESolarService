@@ -238,7 +238,9 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .chart .seg button.on{background:var(--ink);color:var(--surf);font-weight:600}
 @media(max-width:420px){.chart .ch{gap:4px}.chart .hb{width:24px;flex:0 0 24px}.chart .seg button{font-size:11px;padding:0 3px}}
 .calendar-range{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px 0}
-.calendar-range .cycle-settings{padding:7px;line-height:1}
+.calendar-range .cycle-group{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.calendar-range .cycle-group .btn{border:0;border-radius:0}
+.calendar-range .cycle-group .cycle-settings{padding:7px;line-height:1;border-left:1px solid var(--line)}
 .calendar-range .cycle-settings svg{display:block;width:18px;height:18px;margin:0;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .calendar-dialog{width:min(720px,calc(100% - 24px));max-width:none;max-height:calc(100% - 24px);padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--surf);color:var(--ink);font:inherit}
 .calendar-dialog::backdrop{background:rgba(0,0,0,.5)}
@@ -259,10 +261,9 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .calendar-dialog .cal-day:disabled{color:var(--mut);opacity:.35;cursor:default}
 .calendar-dialog .cal-error{color:var(--on);font-size:13px;margin:12px 0 0}
 .calendar-dialog .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
-.cycle-dialog{width:min(480px,calc(100% - 24px))}
 .cycle-dialog .cycle-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .cycle-dialog label{display:block;font-size:14px;font-weight:600;margin:0 0 12px}
-.cycle-dialog input[type="number"],.cycle-dialog input[type="time"]{display:block;width:100%;margin-top:5px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surf);color:var(--ink);font:inherit}
+.cycle-dialog input[type="time"]{display:block;width:100%;margin-top:5px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surf);color:var(--ink);font:inherit}
 .cycle-dialog .cycle-end-day{display:flex;gap:8px;align-items:center;font-weight:400}
 @media(max-width:520px){.calendar-dialog{padding:12px}.calendar-dialog .cal-panels{gap:6px}.calendar-dialog .cal-panel{padding:6px}.calendar-dialog .cal-date,.calendar-dialog .cal-nav{font-size:12px}.calendar-dialog .cal-day{font-size:12px}.calendar-dialog .cal-weekday{font-size:10px}.calendar-dialog .cal-nav button{width:25px;height:25px}}
 .chart rect.wb{fill-opacity:.35;stroke-width:1.2}
@@ -615,35 +616,39 @@ function dDate(n){return new Date(Math.floor(n/10000),Math.floor(n/100)%100-1,n%
 function dKey(t){return t.getFullYear()*10000+(t.getMonth()+1)*100+t.getDate();}
 function addDays(n,k){var t=dDate(n);t.setDate(t.getDate()+k);return dKey(t);}
 function todayKey(){return (hist&&hist.day)||dKey(new Date());}
-function calendarMax(){var t=dDate(todayKey());return dKey(new Date(t.getFullYear(),t.getMonth()+2,0));}
+function calendarMax(){var t=dDate(todayKey());return Math.max(calendarEnd||0,dKey(new Date(t.getFullYear(),t.getMonth()+2,0)));}
+function billingMax(){var t=dDate(todayKey());return dKey(new Date(t.getFullYear(),t.getMonth()+14,0));}
 function billingValid(c){
-  return c&&Number.isInteger(c.startDay)&&c.startDay>=1&&c.startDay<=28&&Number.isInteger(c.endDay)&&c.endDay>=1&&c.endDay<=28&&
+  return c&&Number.isInteger(c.startDay)&&c.startDay>=1&&c.startDay<=31&&Number.isInteger(c.endDay)&&c.endDay>=1&&c.endDay<=31&&
+    Number.isInteger(c.monthOffset)&&c.monthOffset>=0&&c.monthOffset<=12&&
     Number.isInteger(c.startTime)&&c.startTime>=0&&c.startTime<1440&&Number.isInteger(c.endTime)&&c.endTime>=0&&c.endTime<=1440;
 }
 function billingLoad(){
-  try{var saved=localStorage.getItem('billingCycle');if(saved){var c=JSON.parse(saved);if(billingValid(c))return c;console.warn('Invalid saved billing cycle');}}
+  try{var saved=localStorage.getItem('billingCycle');if(saved){var c=JSON.parse(saved);
+    if(c&&c.monthOffset==null)c.monthOffset=c.endDay<c.startDay||(c.endDay===c.startDay&&c.endTime<=c.startTime)?1:0;
+    if(billingValid(c))return c;console.warn('Invalid saved billing cycle');}}
   catch(e){console.warn('Unable to load billing cycle:',e);}
-  return {startDay:4,endDay:3,startTime:0,endTime:1440};
+  return {startDay:4,endDay:4,monthOffset:1,startTime:0,endTime:0};
 }
 var billingConfig=billingLoad();
-function billingOrdinal(n){return n+(n%100>=11&&n%100<=13?'th':n%10===1?'st':n%10===2?'nd':n%10===3?'rd':'th');}
+function billingDate(year,month,day){return new Date(year,month,Math.min(day,new Date(year,month+1,0).getDate()));}
 function billingCycle(c,day,minute){
-  var now=dDate(day),first=new Date(now.getFullYear(),now.getMonth(),c.startDay);
-  if(day<dKey(first)||(day===dKey(first)&&minute<c.startTime))first.setMonth(first.getMonth()-1);
-  var last=new Date(first.getFullYear(),first.getMonth(),c.endDay);
-  if(c.endDay<c.startDay||(c.endDay===c.startDay&&c.endTime<=c.startTime))last.setMonth(last.getMonth()+1);
+  var now=dDate(day),year=now.getFullYear(),month=now.getMonth(),first=billingDate(year,month,c.startDay);
+  if(day<dKey(first)||(day===dKey(first)&&minute<c.startTime))month--;
+  first=billingDate(year,month,c.startDay);
+  var last=billingDate(year,month+c.monthOffset,c.endDay),previousEnd=billingDate(year,month-1+c.monthOffset,c.endDay);
   return {first:dKey(first),endDay:dKey(last),last:c.endTime===0?addDays(dKey(last),-1):dKey(last),
-    startTime:c.startTime,endTime:c.endTime,skipFirst:c.startDay===c.endDay&&c.endTime>0&&c.endTime<=c.startTime};
+    startTime:c.startTime,endTime:c.endTime,skipFirst:dKey(previousEnd)===dKey(first)&&c.endTime>0&&c.endTime<=c.startTime};
 }
 function calendarDefaults(){
   if(calendarStart&&calendarEnd)return;
   try{
     var saved=localStorage.getItem('calendarRange'),parts=saved&&saved.split(',');
     if(parts&&parts.length===2&&/^\d{8}$/.test(parts[0])&&/^\d{8}$/.test(parts[1])){
-      var first=Number(parts[0]),last=Number(parts[1]);
-      if(first>=20000101&&first<=last&&last<=calendarMax()&&dKey(dDate(first))===first&&dKey(dDate(last))===last){
+      var first=Number(parts[0]),last=Number(parts[1]),storedWindow=localStorage.getItem('calendarWindow');
+      if(first>=20000101&&first<=last&&last<=(storedWindow?billingMax():calendarMax())&&dKey(dDate(first))===first&&dKey(dDate(last))===last){
         calendarStart=first;calendarEnd=last;calendarChosen=true;
-        var storedWindow=localStorage.getItem('calendarWindow');calendarWindow=null;
+        calendarWindow=null;
         if(storedWindow){try{var w=JSON.parse(storedWindow);
           if(w&&w.first===first&&w.last===last&&Number.isInteger(w.startTime)&&w.startTime>=0&&w.startTime<1440&&
             Number.isInteger(w.endTime)&&w.endTime>=0&&w.endTime<=1440&&w.endDay===(w.endTime===0?addDays(last,1):last)&&
@@ -663,45 +668,76 @@ function calendarSet(first,last,window){
   catch(e){console.error('Unable to save date range:',e);alert('Unable to save the date range in this browser.');}
   if(lastData)render(lastData);
 }
-function currentBill(){
+function billingMinute(){
   var clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()),
     hour=0,minute=0;
   clock.forEach(function(p){if(p.type==='hour')hour=Number(p.value);if(p.type==='minute')minute=Number(p.value);});
-  var cycle=billingCycle(billingConfig,todayKey(),hour*60+minute);
+  return hour*60+minute;
+}
+function currentBill(){
+  var cycle=billingCycle(billingConfig,todayKey(),billingMinute());
+  if(cycle.endDay<cycle.first||(cycle.endDay===cycle.first&&cycle.endTime<=cycle.startTime)){
+    alert('The selected billing cycle has no duration this month.');return;
+  }
   calendarSet(cycle.first,cycle.last,cycle);
 }
 function billingTime(minutes){return ('0'+Math.floor(minutes/60)).slice(-2)+':'+('0'+minutes%60).slice(-2);}
+var billingDraftStart=0,billingDraftEnd=0,billingViewStart=0,billingViewEnd=0,billingStartDay=0,billingEndDay=0;
 function billingSettings(){
   var dialog=document.getElementById('billing-settings');
   if(!dialog){
     dialog=document.createElement('dialog');dialog.id='billing-settings';dialog.className='calendar-dialog cycle-dialog';
     dialog.setAttribute('aria-labelledby','billing-settings-title');
-    dialog.innerHTML='<form onsubmit="billingSave(event)"><h2 id="billing-settings-title">Billing cycle</h2><div class="cycle-fields">'+
-      '<div><label>Start day <input name="startDay" type="number" min="1" max="28" required></label>'+
-      '<label>Start time <input name="startTime" type="time" step="60" required></label></div>'+
-      '<div><label>End day <input name="endDay" type="number" min="1" max="28" required></label>'+
-      '<label>End time <input name="endTime" type="time" step="60" required></label>'+
+    dialog.innerHTML='<form onsubmit="billingSave(event)"><h2 id="billing-settings-title">Billing cycle</h2><div class="cal-panels"></div><div class="cycle-fields">'+
+      '<div><label>Start time <input name="startTime" type="time" step="60" required onchange="billingDraw()"></label></div>'+
+      '<div><label>End time <input name="endTime" type="time" step="60" required onchange="billingDraw()"></label>'+
       '<label class="cycle-end-day"><input name="endOfDay" type="checkbox" onchange="billingEndToggle(this.form)"> End of day</label></div></div>'+
-      '<div class="actions"><button class="btn" type="button" onclick="this.closest(\'dialog\').close()">Cancel</button>'+
+      '<div class="cal-error" role="alert" hidden>End must be after start and within 12 months.</div><div class="actions"><button class="btn" type="button" onclick="this.closest(\'dialog\').close()">Cancel</button>'+
       '<button class="btn pri" type="submit">Save</button></div></form>';
     document.body.appendChild(dialog);
     dialog.addEventListener('click',function(e){var r=dialog.getBoundingClientRect();
       if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close();});
   }
   var form=dialog.querySelector('form');
-  form.elements.startDay.value=billingConfig.startDay;form.elements.endDay.value=billingConfig.endDay;
+  var cycle=billingCycle(billingConfig,todayKey(),billingMinute());
+  billingDraftStart=cycle.first;billingDraftEnd=cycle.endDay;
+  billingStartDay=billingConfig.startDay;billingEndDay=billingConfig.endDay;
+  billingViewStart=calendarMonth(billingDraftStart);billingViewEnd=calendarMonth(billingDraftEnd);
   form.elements.startTime.value=billingTime(billingConfig.startTime);
   form.elements.endOfDay.checked=billingConfig.endTime===1440;
   form.elements.endTime.value=billingTime(billingConfig.endTime===1440?0:billingConfig.endTime);
   billingEndToggle(form);if(!dialog.open)dialog.showModal();
 }
-function billingEndToggle(form){form.elements.endTime.disabled=form.elements.endOfDay.checked;}
+function billingEndToggle(form){form.elements.endTime.disabled=form.elements.endOfDay.checked;billingDraw();}
+function billingMinutes(value){var p=value.split(':');return Number(p[0])*60+Number(p[1]);}
+function billingDraftConfig(form){
+  var a=dDate(billingDraftStart),b=dDate(billingDraftEnd);
+  return {startDay:billingStartDay,endDay:billingEndDay,monthOffset:(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth(),
+    startTime:billingMinutes(form.elements.startTime.value),endTime:form.elements.endOfDay.checked?1440:billingMinutes(form.elements.endTime.value)};
+}
+function billingDraw(focus){
+  var dialog=document.getElementById('billing-settings'),form=dialog.querySelector('form'),c=billingDraftConfig(form),
+    invalid=!billingValid(c)||billingDraftEnd<billingDraftStart||(billingDraftEnd===billingDraftStart&&c.endTime<=c.startTime);
+  dialog.querySelector('.cal-panels').innerHTML=calendarPanel('start',billingViewStart,billingDraftStart,true)+calendarPanel('end',billingViewEnd,billingDraftEnd,true);
+  dialog.querySelector('.cal-error').hidden=!invalid;dialog.querySelector('[type="submit"]').disabled=invalid;
+  if(focus){var target=dialog.querySelector(focus);if(target&&!target.disabled)target.focus();}
+}
+function billingStep(side,dir){
+  var d=dDate(side==='start'?billingViewStart:billingViewEnd),next=dKey(new Date(d.getFullYear(),d.getMonth()+dir,1));
+  if(next<20000101||next>calendarMonth(billingMax()))return;
+  if(side==='start')billingViewStart=next;else billingViewEnd=next;
+  billingDraw('[data-cal-nav="'+side+'-'+(dir<0?'prev':'next')+'"]');
+}
+function billingPick(side,day){
+  if(side==='start'){billingDraftStart=day;billingStartDay=day%100;}
+  else{billingDraftEnd=day;billingEndDay=day%100;}
+  billingDraw('[data-cal-day="'+side+'-'+day+'"]');
+}
 function billingSave(e){
   e.preventDefault();var form=e.target;
-  function minutes(value){var p=value.split(':');return Number(p[0])*60+Number(p[1]);}
-  var c={startDay:Number(form.elements.startDay.value),endDay:Number(form.elements.endDay.value),
-    startTime:minutes(form.elements.startTime.value),endTime:form.elements.endOfDay.checked?1440:minutes(form.elements.endTime.value)};
-  if(!form.reportValidity()||!billingValid(c))return;
+  var c=billingDraftConfig(form);
+  if(!form.reportValidity()||!billingValid(c)||billingDraftEnd<billingDraftStart||
+    (billingDraftEnd===billingDraftStart&&c.endTime<=c.startTime)){billingDraw();return;}
   try{localStorage.setItem('billingCycle',JSON.stringify(c));}
   catch(err){console.error('Unable to save billing cycle:',err);alert('Unable to save the billing cycle in this browser.');return;}
   billingConfig=c;document.getElementById('billing-settings').close();
@@ -709,22 +745,24 @@ function billingSave(e){
 }
 var calendarDraftStart=0,calendarDraftEnd=0,calendarViewStart=0,calendarViewEnd=0;
 function calendarMonth(n){var d=dDate(n);return dKey(new Date(d.getFullYear(),d.getMonth(),1));}
-function calendarPanel(side,month,selected){
+function calendarPanel(side,month,selected,billing){
   var dt=dDate(month),year=dt.getFullYear(),m=dt.getMonth(),count=new Date(year,m+1,0).getDate(),
-    offset=(dt.getDay()+6)%7,max=calendarMax(),monthMax=calendarMonth(max),
+    offset=(dt.getDay()+6)%7,max=billing?billingMax():calendarMax(),monthMax=calendarMonth(max),
+    draftStart=billing?billingDraftStart:calendarDraftStart,draftEnd=billing?billingDraftEnd:calendarDraftEnd,
+    step=billing?'billingStep':'calendarStep',pick=billing?'billingPick':'calendarPick',
     label=side==='start'?'From':'To',date=dDate(selected).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}),
     h='<div class="cal-panel"><div class="cal-label">'+label+'</div><div class="cal-date">'+date+'</div>'+
-      '<div class="cal-nav"><button type="button" data-cal-nav="'+side+'-prev" aria-label="Previous '+label+' month" onclick="calendarStep(\''+side+'\',-1)"'+
+      '<div class="cal-nav"><button type="button" data-cal-nav="'+side+'-prev" aria-label="Previous '+label+' month" onclick="'+step+'(\''+side+'\',-1)"'+
       (month<=20000101?' disabled':'')+'>&#8249;</button><span>'+MON[m]+' '+year+'</span>'+
-      '<button type="button" data-cal-nav="'+side+'-next" aria-label="Next '+label+' month" onclick="calendarStep(\''+side+'\',1)"'+
+      '<button type="button" data-cal-nav="'+side+'-next" aria-label="Next '+label+' month" onclick="'+step+'(\''+side+'\',1)"'+
       (month>=monthMax?' disabled':'')+'>&#8250;</button></div><div class="cal-grid">';
   ['M','T','W','T','F','S','S'].forEach(function(day){h+='<span class="cal-weekday">'+day+'</span>';});
   for(var i=0;i<offset;i++)h+='<span></span>';
   for(var day=1;day<=count;day++){
     var key=year*10000+(m+1)*100+day,chosen=key===selected,
-      classes='cal-day'+(key>=calendarDraftStart&&key<=calendarDraftEnd?' in-range':'')+(chosen?' selected':'');
+      classes='cal-day'+(key>=draftStart&&key<=draftEnd?' in-range':'')+(chosen?' selected':'');
     h+='<button type="button" class="'+classes+'" data-cal-day="'+side+'-'+key+'" aria-label="'+label+' '+day+' '+MON[m]+' '+year+
-      '" aria-pressed="'+chosen+'" onclick="calendarPick(\''+side+'\','+key+')"'+(key>max?' disabled':'')+'>'+day+'</button>';
+      '" aria-pressed="'+chosen+'" onclick="'+pick+'(\''+side+'\','+key+')"'+(key>max?' disabled':'')+'>'+day+'</button>';
   }
   return h+'</div></div>';
 }
@@ -840,9 +878,9 @@ function calendarControls(calendar,billing){
   if(!calendar&&!billing)return '';
   return '<div class="calendar-range">'+(calendar?'<button class="btn" type="button" onclick="calendarDialog()">'+
     (calendarChosen?'Change dates':'Choose dates')+'</button>':'')+
-    (billing?'<button class="btn" type="button" onclick="currentBill()">Billing Cycle '+billingOrdinal(billingConfig.startDay)+'\u2013'+billingOrdinal(billingConfig.endDay)+'</button>'+
+    (billing?'<span class="cycle-group"><button class="btn" type="button" onclick="currentBill()">Show Billing Cycle</button>'+
       '<button class="btn cycle-settings" type="button" aria-label="Billing cycle settings" onclick="billingSettings()">'+
-      '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M19.07 4.93l-1.42 1.42M6.35 17.65l-1.42 1.42"/><circle cx="12" cy="12" r="7"/></svg></button>':'')+'</div>';
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M19.07 4.93l-1.42 1.42M6.35 17.65l-1.42 1.42"/><circle cx="12" cy="12" r="7"/></svg></button></span>':'')+'</div>';
 }
 function wHasBefore(e){var ds=(hist&&hist.days)||[];return ds.length>0&&ds[0]<=addDays(e,-7);}   // any day before this week?
 function wStep(dir){var t=todayKey(),e=wEnd||t,ne=addDays(e,7*dir);

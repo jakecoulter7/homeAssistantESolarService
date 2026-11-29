@@ -43,11 +43,13 @@ is charging or discharging. Top left is today's production; top right is the wea
 steps. Use **Day / Week / Month / Year / Calendar** to switch between the daily curve, weekly
 and monthly daily totals, a calendar year's monthly totals, or a selected inclusive date range.
 Calendar uses daily bars for up to 62 days, monthly bars for up to 730 days, and yearly bars for longer ranges.
-The **Billing Cycle** button selects the most recently started billing cycle; its settings button lets you
-choose start and end days (1–28) and times, saved in the current browser. The default is the 4th through the
-end of the 3rd. Start times are inclusive and end times exclusive. The estimate includes recorded usage and
-standing charges up to today, not future days. A day shared by consecutive cycles is charged to the
-cycle ending on that day. Times falling within a recorded interval use its average and are marked estimated.
+The **Show Billing Cycle** button selects the most recently started billing cycle. Its settings button lets
+you choose example start and end dates on calendars and set their times, saved in the current browser. The
+cycle repeats monthly with the same day numbers and month offset; a day missing from a shorter month uses
+that month's last day. The default runs from midnight on the 4th to midnight at the start of the next 4th.
+Start times are inclusive and end times exclusive. The estimate includes recorded usage and standing charges
+up to today, not future days. A day shared by consecutive cycles is charged to the cycle ending on that day.
+Times falling within a recorded interval use its average and are marked estimated.
 The ‹ › arrows navigate between the fixed periods.
 These views use available recorded history only (a year of days is kept by default); missing days are not
 reconstructed. The power-flow production total uses the same recorded solar history as today's production chart.
