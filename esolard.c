@@ -18,7 +18,7 @@
 
   IMPORTANT: the inverter accepts only ONE Modbus TCP client at a time: no other program may poll it.
 
-  Build:   make     (or: gcc -O2 -Wall -o esolard esolard.c -lm -lpthread, with WebPages.h and icon.h next to it)
+  Build:   make     (requires libcurl and json-c development libraries)
   Run:     ./esolard                (reads /etc/esolard.conf; command-line options override it)
 */
 
@@ -59,6 +59,7 @@
 // Settings (command line, see usage())
 // ---------------------------------------------------------------------------
 static char     invHost[128] = "";  // leader inverter: DNS name or IP address
+static bool     haSource = false;                       // explicit opt-in
 static uint16_t invPort = 1502;                         // SolarEdge default is 1502 (check SetApp)
 static unsigned pollSeconds = 15;                       // 5 .. 3600
 static uint16_t httpPort = 80;
@@ -779,7 +780,15 @@ static double filterCounter(int i, double v) {
 
 static void updateDaily(const double* raw) {
     double cur[C_COUNT];
-    for (int i = 0; i < C_COUNT; i++) cur[i] = filterCounter(i, raw[i]);
+    int loadedDay = 0;
+    if (haSource) { dailyLoad(); getDayKey(&loadedDay); }
+    for (int i = 0; i < C_COUNT; i++) {
+        if (haSource && loadedDay && dailyBaseDay == loadedDay && isnan(dailyLast[i]) &&
+            !isnan(raw[i]) && !isnan(dailyBase[i]) && raw[i] < dailyBase[i]) {
+            Log("Counter %s: %.2f kWh below saved baseline %.2f, ignored", COUNTER_NAME[i], raw[i], dailyBase[i]);
+            cur[i] = NAN;
+        } else cur[i] = filterCounter(i, raw[i]);
+    }
     for (int i = 0; i < C_COUNT; i++) if (!isnan(cur[i])) dailyLast[i] = cur[i];
     int dayKey;
     if (!getDayKey(&dayKey)) return;
@@ -797,7 +806,13 @@ static void updateDaily(const double* raw) {
         if (isnan(cur[i])) continue;
         if (isnan(dailyBase[i]) || cur[i] < dailyBase[i]) { dailyBase[i] = cur[i]; dirty = true; }
     }
+    double savedLast[C_COUNT];
+    if (haSource) {
+        memcpy(savedLast, dailyLast, sizeof(savedLast));
+        for (int i = 0; i < C_COUNT; i++) if (isnan(cur[i])) dailyLast[i] = NAN;
+    }
     computeToday();
+    if (haSource) memcpy(dailyLast, savedLast, sizeof(savedLast));
     if (dirty) dailySave(dayKey);
     else genSave();
 }
@@ -1701,6 +1716,8 @@ typedef struct {
 
 static Snapshot latest;
 
+#include "ha_source.h"
+
 static void checkMidnight(void) {
     static uint64_t lastChk = 0;
     if (monoMs() - lastChk < 1000) return;
@@ -1711,7 +1728,10 @@ static void checkMidnight(void) {
         closeDay(lastSeenDay);
         todayZero();
         pthread_mutex_lock(&dataMutex);               // JSON shows 0 at once, not at the next poll
-        if (latest.valid) latest.today = today;
+        if (latest.valid) {
+            latest.today = today;
+            if (haSource) latest.today = (DayTotals){ NAN, NAN, NAN, NAN, NAN };
+        }
         pthread_mutex_unlock(&dataMutex);
         Log("Midnight: day totals reset to 0");
     }
@@ -1728,11 +1748,17 @@ static void pollAll(void) {
     Sb inv = { 0 }, met = { 0 }, bat = { 0 };
     int nInv = 0, nMet = 0;
 
-    sbPut(&inv, "[");
-    sbPut(&met, "[");
-    sbPut(&bat, "null");
-
-    for (int i = 0; i < NUM_DEVICES; i++) {
+    if (haSource) {
+        double ac;
+        haRead(&inv, &met, &bat, &ac, &gridW, &batW, &batSoc, meterV, cnt);
+        haveAC = !isnan(ac);
+        totalAC = haveAC ? ac : 0;
+        haveBattery = true;
+    } else {
+      sbPut(&inv, "[");
+      sbPut(&met, "[");
+      sbPut(&bat, "null");
+      for (int i = 0; i < NUM_DEVICES; i++) {
         const DeviceCfg* dv = &DEVICES[i];
 
         if (nInv++) sbPutc(&inv, ',');
@@ -1781,22 +1807,24 @@ static void pollAll(void) {
             cnt[C_DIS] = dis;
             sleepMs(GAP_MS);
         }
+      }
+      sbPutc(&inv, ']');
+      sbPutc(&met, ']');
     }
-    sbPutc(&inv, ']');
-    sbPutc(&met, ']');
 
     if (!acOk) cnt[C_AC] = NAN;
     if (!haveBattery) { cnt[C_CHG] = 0; cnt[C_DIS] = 0; }
     updateDaily(cnt);
 
     // Solar production = inverter AC output + battery power (+ charging, - discharging), never negative.
-    double batAdjW = isnan(batW) ? 0 : batW;
+    double batAdjW = isnan(batW) && !haSource ? 0 : batW;
     double productionW = haveAC ? totalAC + batAdjW : NAN;
     if (haveAC && productionW < 0) productionW = 0;
     // House usage from the balance: production = house + grid export + battery charge
-    double houseW = (haveAC && !isnan(gridW)) ? productionW - gridW - batAdjW : NAN;
+    double houseW = (haveAC && !isnan(gridW) && (!haSource || !isnan(batW))) ? productionW - gridW - batAdjW : NAN;
 
-    histReading(houseW, gridW, batW, productionW, batSoc, meterV);   // usage chart (/history) + 5-minute SQL rows
+    if (!haSource || !isnan(batW))
+        histReading(houseW, gridW, batW, productionW, batSoc, meterV);
 
     Sb dev = { 0 };
     sbPrintf(&dev, "\"inverters\":%s,\"meters\":%s,\"battery\":%s", inv.p, met.p, bat.p);
@@ -1806,9 +1834,16 @@ static void pollAll(void) {
     free(latest.devices);
     latest.devices = dev.p;                        // ownership moves to the snapshot
     latest.today = today;
+    if (haSource) {
+        if (isnan(cnt[C_AC])) latest.today.delivered = NAN;
+        if (isnan(cnt[C_EXP])) latest.today.exported = NAN;
+        if (isnan(cnt[C_IMP])) latest.today.imported = NAN;
+        if (isnan(cnt[C_AC]) || isnan(cnt[C_EXP]) || isnan(cnt[C_IMP])) latest.today.consumption = NAN;
+        if (isnan(cnt[C_AC]) || isnan(cnt[C_CHG]) || isnan(cnt[C_DIS])) latest.today.generated = NAN;
+    }
     latest.haveAC = haveAC;
     latest.productionW = productionW;
-    latest.acW = totalAC;
+    latest.acW = haveAC ? totalAC : NAN;
     latest.batAdjW = batAdjW;
     latest.gridW = gridW;
     latest.socPct = batSoc;
@@ -1819,7 +1854,7 @@ static void pollAll(void) {
     latest.valid = true;
     pthread_mutex_unlock(&dataMutex);
 
-    if (!haveAC) Log("Poll: no inverter answered");
+    if (!haveAC) Log(haSource ? "Poll: inverter entity unavailable" : "Poll: no inverter answered");
     else Log("Poll: production %.0f W, house %.0f W, grid %.0f W, battery %.0f W %.0f %%, solar today %.2f kWh",
         productionW, houseW, gridW, batW, batSoc, today.generated);
     mbClose();                                     // close after every poll (like Home Assistant)
@@ -1859,15 +1894,15 @@ static void buildJson(Sb* out) {
     jNum(&s, "exported_today_kwh", latest.today.exported, 2);
     jNum(&s, "imported_today_kwh", latest.today.imported, 2);
     jNum(&s, "consumption_today_kwh", latest.today.consumption, 2);
-    if (latest.haveAC) {
+    if (latest.haveAC || haSource) {
         jNum(&s, "production_w", latest.productionW, 0);
         jNum(&s, "ac_output_w", latest.acW, 0);
         jNum(&s, "battery_adjust_w", latest.batAdjW, 0);
     }
-    if (!isnan(latest.gridW)) jNum(&s, "grid_w", latest.gridW, 0);
-    if (!isnan(latest.socPct)) jNum(&s, "battery_soc_pct", latest.socPct, 0);
-    if (!isnan(latest.batW)) jNum(&s, "battery_w", latest.batW, 0);
-    if (!isnan(latest.houseW)) jNum(&s, "house_w", latest.houseW, 0);
+    if (!isnan(latest.gridW) || haSource) jNum(&s, "grid_w", latest.gridW, 0);
+    if (!isnan(latest.socPct) || haSource) jNum(&s, "battery_soc_pct", latest.socPct, 0);
+    if (!isnan(latest.batW) || haSource) jNum(&s, "battery_w", latest.batW, 0);
+    if (!isnan(latest.houseW) || haSource) jNum(&s, "house_w", latest.houseW, 0);
     sbPutc(out, '}');
 
     jKey(&r, "system");
@@ -2128,12 +2163,16 @@ static void handleConfig(int fd, bool head) {
     mSwitch(&o, "Details", "Inverter, meter and battery tables on the dashboard. Remembered in this browser.", "m_det", false);
     sbPut(&o, "</section>");
 
-    snprintf(t, sizeof(t), "The SolarEdge leader inverter that is read over Modbus TCP. These settings are in <code>%s</code>: "
-        "edit that file, then Restart below (or <code>sudo systemctl reload esolard</code>).", confFile[0] ? "/etc/esolard.conf" : "/etc/esolard.conf (not found: defaults and command line in use)");
+    snprintf(t, sizeof(t), "%s Settings are in <code>%s</code>; edit them and restart.",
+        haSource ? "Reading Home Assistant entities via the Supervisor API; no Modbus connection." : "Reading the SolarEdge leader over Modbus TCP.",
+        confFile[0] ? "/etc/esolard.conf" : "/etc/esolard.conf (not found: defaults and command line in use)");
     sOpen(&o, "inverter", "Inverter", t);
-    infoRow(&o, "Inverter address", NULL, invHost);
-    snprintf(t, sizeof(t), "%u", invPort);
-    infoRow(&o, "Modbus TCP port", NULL, t);
+    infoRow(&o, "Source", NULL, haSource ? "Home Assistant" : "Modbus TCP");
+    if (!haSource) {
+        infoRow(&o, "Inverter address", NULL, invHost);
+        snprintf(t, sizeof(t), "%u", invPort);
+        infoRow(&o, "Modbus TCP port", NULL, t);
+    }
     snprintf(t, sizeof(t), "%u s", pollSeconds);
     infoRow(&o, "Poll interval", NULL, t);
     infoRow(&o, "Data folder", "Day totals and the chart days.", dataDir);
@@ -2463,7 +2502,12 @@ static int loadConfig(const char* path, bool required) {
         size_t vl = strlen(v);
         if (vl >= 2 && ((v[0] == '"' && v[vl - 1] == '"') || (v[0] == '\'' && v[vl - 1] == '\''))) { v[vl - 1] = 0; v++; }
         int r = 0;
-        if (!strcmp(k, "inverter_host")) r = cfgStr(invHost, sizeof(invHost), v, k, path, ln);
+        if (!strcmp(k, "source")) {
+            if (!strcmp(v, "modbus")) haSource = false;
+            else if (!strcmp(v, "home_assistant")) haSource = true;
+            else { fprintf(stderr, "%s:%d: source must be modbus or home_assistant\n", path, ln); r = -1; }
+        }
+        else if (!strcmp(k, "inverter_host")) r = cfgStr(invHost, sizeof(invHost), v, k, path, ln);
         else if (!strcmp(k, "inverter_port")) { r = cfgNum(&n, v, 1, 65535, k, path, ln); if (!r) invPort = (uint16_t)n; }
         else if (!strcmp(k, "poll_seconds")) { r = cfgNum(&n, v, MIN_POLL_SECONDS, MAX_POLL_SECONDS, k, path, ln); if (!r) pollSeconds = (unsigned)n; }
         else if (!strcmp(k, "http_port")) { r = cfgNum(&n, v, 1, 65535, k, path, ln); if (!r) httpPort = (uint16_t)n; }
@@ -2627,6 +2671,10 @@ int main(int argc, char** argv) {
     if (mkdir(hd, 0755) != 0 && errno != EEXIST) { fprintf(stderr, "Cannot create %s: %s\n", hd, strerror(errno)); return 1; }
     if (getenv("JOURNAL_STREAM")) logStamp = false;   // running under systemd: journald adds the time
     if (fillOnly) return fillSplit();
+    if (haSource && curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) {
+        fprintf(stderr, "Home Assistant: cannot initialise HTTP client\n");
+        return 1;
+    }
 
     struct sigaction sa;
     memset(&sa, 0, sizeof(sa));
@@ -2639,7 +2687,8 @@ int main(int argc, char** argv) {
 
     startMs = monoMs();
     Log("esolard %s: settings %s", ESOLARD_VERSION, confFile[0] ? confFile : "(no config file: defaults + command line)");
-    Log("Inverter %s:%u, poll every %u s, dashboard on http://%s:%u/, data in %s", invHost, invPort, pollSeconds, httpBind, httpPort, dataDir);
+    if (haSource) Log("Source Home Assistant entities, poll every %u s, dashboard on http://%s:%u/, data in %s", pollSeconds, httpBind, httpPort, dataDir);
+    else Log("Inverter %s:%u, poll every %u s, dashboard on http://%s:%u/, data in %s", invHost, invPort, pollSeconds, httpBind, httpPort, dataDir);
     if (sqlActive) Log("SQL: %s@%s:%u, tables %s%s and %s%s%s", sqlUser, sqlServer, sqlPort, sqlTable,
         sqlDailySplit ? " (with production & consumption)" : "", sqlLogTable, sqlWeather ? " (with weather)" : "",
         sqlVoltTol ? " (with voltage tolerance)" : "");

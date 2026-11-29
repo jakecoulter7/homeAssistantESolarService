@@ -1,8 +1,8 @@
 CC      ?= gcc
 CFLAGS  ?= -O2 -Wall -Wextra
-LDLIBS  = -lm -lpthread
+LDLIBS  = -lm -lpthread -lcurl -ljson-c
 
-esolard: esolard.c WebPages.h icon.h
+esolard: esolard.c WebPages.h icon.h ha_source.h
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
 # program + service; the config file only the first time (never overwrites your settings)

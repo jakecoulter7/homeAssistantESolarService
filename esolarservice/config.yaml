@@ -1,17 +1,19 @@
 name: eSolarService
-version: "0.0.52"
+version: "0.0.53"
 slug: esolarservice
-description: SolarEdge monitor using Modbus TCP
+description: SolarEdge monitor using Modbus TCP or Home Assistant entities
 
 startup: services
 boot: auto
 
 host_network: true
+homeassistant_api: true
 
 arch:
   - aarch64
 
 options:
+  source: "modbus"
   inverter_host: "192.168.68.106"
   poll_seconds: 10
   timezone: "Europe/London"
@@ -24,6 +26,7 @@ options:
   sql_password: ""
 
 schema:
+  source: list(modbus|home_assistant|home_assistant_check)
   inverter_host: str
   poll_seconds: int(5,3600)
   timezone: str
