@@ -20,8 +20,8 @@ vm.runInContext(section('var tariffDays=', 'function wHasBefore('), context);
 vm.runInContext(section('function gridChart(', 'function batChart('), context);
 
 function bars(html) {
-  return [...html.matchAll(/<rect class="wb (ci|ce)" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/g)]
-    .map((match) => ({ kind: match[1], x: Number(match[2]), width: Number(match[4]), height: Number(match[5]) }));
+  return [...html.matchAll(/<rect class="wb (ci|ce)(?: (cid|cin))?" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/g)]
+    .map((match) => ({ kind: match[1], tariff: match[2], x: Number(match[3]), width: Number(match[5]), height: Number(match[6]) }));
 }
 
 function checkPair(pair, importGreater) {
@@ -78,7 +78,12 @@ assert.equal(context.billingValues({ id: null, inight: 7 }, 1), null);
 assert.match(context.billingLegend(context.billingValues({ id: 0, inight: 0 }, 1)), /Estimated cost <b>£0\.13/);
 const items = [{ n: 20261128, t: { i: 10, e: 2, id: 3, inight: 7 }, chargeDays: 7 }];
 const cleanGrid = context.overviewBars(items, '', false, false, '', 'week', '', false, context.PERIOD_SERIES.grid, 7);
-checkPair(bars(cleanGrid), true);
+const splitImport = bars(cleanGrid);
+assert.deepEqual(splitImport.map((bar) => bar.tariff), ['cid', 'cin', undefined]);
+assert.equal(splitImport[0].x, splitImport[1].x);
+assert.equal(splitImport[0].width, splitImport[1].width);
+assert.ok(Math.abs(splitImport[0].height / splitImport[1].height - 3 / 7) < .01);
+checkPair([{ ...splitImport[0], height: splitImport[0].height + splitImport[1].height }, splitImport[2]], true);
 assert.doesNotMatch(cleanGrid, /cday|cnight|Estimated cost|rate-breakdown/);
 const stacked = context.overviewBars(items, 'Billing', false, false, '', 'week', '', false, context.PERIOD_SERIES.billing, 7);
 assert.match(stacked, /class="wb cday"/);
@@ -101,7 +106,21 @@ assert.doesNotMatch(missingRates, /Estimated cost/);
 const daily = { s: Array(24).fill(0), i: Array(24).fill(1000), e: Array(24).fill(0), step: 60, slot: -1 };
 context.chDay = () => ({ d: daily, day: 20261128, iv: false, msg: '' });
 const graph = context.gridChart();
-assert.doesNotMatch(graph, /rate-cut|cday|cnight|Estimated cost/);
+assert.doesNotMatch(graph, /cday|cnight|Estimated cost/);
+assert.equal((graph.match(/class="rate-cut"/g) || []).length, 2);
+assert.deepEqual(bars(graph).map((bar) => bar.tariff),
+  Array.from({ length: 24 }, (_, hour) => hour >= 1 && hour < 8 ? 'cin' : 'cid'));
+assert.match(graph, /01:00/);
+assert.match(graph, /08:00/);
+context.chDay = () => ({ d: daily, day: 20260701, iv: false, msg: '' });
+const summerGrid = context.gridChart();
+assert.deepEqual(bars(summerGrid).map((bar) => bar.tariff),
+  Array.from({ length: 24 }, (_, hour) => hour >= 2 && hour < 9 ? 'cin' : 'cid'));
+assert.match(summerGrid, /02:00/);
+assert.match(summerGrid, /09:00/);
+context.chDay = () => ({ d: daily, day: 20261025, iv: false, msg: '' });
+assert.equal(bars(context.gridChart())[1].tariff, undefined);
+context.chDay = () => ({ d: daily, day: 20261128, iv: false, msg: '' });
 const bill = context.billingChart();
 assert.equal((bill.match(/class="rate-cut"/g) || []).length, 2);
 assert.equal((bill.match(/class="wb cnight"/g) || []).length, 7);
