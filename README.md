@@ -44,7 +44,7 @@ steps. Use **Day / Week / Month / Year** on the production chart to switch betwe
 and monthly daily totals, or a calendar year's monthly totals. The ‹ › arrows navigate between periods.
 These views use available recorded history only (a year of days is kept by default); missing days are not
 reconstructed. The power-flow production total uses the same recorded solar history as today's production chart.
-The Home Assistant add-on shows grid import in green and export in red. A separate **Billing** chart
+The Home Assistant add-on shows grid import in red and export in green. A separate **Billing** chart
 shows spending in pounds, with dark-purple day rate, light-purple night rate and grey standing charges.
 Use **Day / Week / Month / Year** on any energy or billing chart to switch the synchronized period.
 The estimated cost uses Share Energy's 2026 rates
