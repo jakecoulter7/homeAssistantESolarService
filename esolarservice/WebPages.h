@@ -236,12 +236,7 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .chart .seg button{border:0;background:var(--surf);color:var(--mut);font:inherit;font-size:12px;height:26px;padding:0 5px;cursor:pointer}
 .chart .seg button+button{border-left:1px solid var(--line)}
 .chart .seg button.on{background:var(--ink);color:var(--surf);font-weight:600}
-@media(max-width:420px){.chart .ch{gap:4px}.chart .hb{width:24px;flex:0 0 24px}.chart .seg button{font-size:11px;padding:0 3px}}
-.calendar-range{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px 0}
-.calendar-range .cycle-group{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.calendar-range .cycle-group .btn{border:0;border-radius:0}
-.calendar-range .cycle-group .cycle-settings{padding:7px;line-height:1;border-left:1px solid var(--line)}
-.calendar-range .cycle-settings svg{display:block;width:18px;height:18px;margin:0;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:420px){.chart .ch{gap:4px}.chart .hb{width:24px;flex:0 0 24px}.chart .seg{flex:0 1 auto;min-width:0;flex-wrap:wrap;justify-content:center}.chart .seg button{font-size:10px;padding:0 2px}}
 .calendar-dialog{width:min(720px,calc(100% - 24px));max-width:none;max-height:calc(100% - 24px);padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--surf);color:var(--ink);font:inherit}
 .calendar-dialog::backdrop{background:rgba(0,0,0,.5)}
 .calendar-dialog h2{margin:0 0 16px;font-size:21px;line-height:1.2}
@@ -261,9 +256,9 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .calendar-dialog .cal-day:disabled{color:var(--mut);opacity:.35;cursor:default}
 .calendar-dialog .cal-error{color:var(--on);font-size:13px;margin:12px 0 0}
 .calendar-dialog .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
-.cycle-dialog .cycle-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.cycle-dialog label{display:block;font-size:14px;font-weight:600;margin:0 0 12px}
-.cycle-dialog input[type="time"]{display:block;width:100%;margin-top:5px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surf);color:var(--ink);font:inherit}
+.calendar-dialog .cycle-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.calendar-dialog label{display:block;font-size:14px;font-weight:600;margin:0 0 12px}
+.calendar-dialog input[type="time"]{display:block;width:100%;margin-top:5px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surf);color:var(--ink);font:inherit}
 @media(max-width:520px){.calendar-dialog{padding:12px}.calendar-dialog .cal-panels{gap:6px}.calendar-dialog .cal-panel{padding:6px}.calendar-dialog .cal-date,.calendar-dialog .cal-nav{font-size:12px}.calendar-dialog .cal-day{font-size:12px}.calendar-dialog .cal-weekday{font-size:10px}.calendar-dialog .cal-nav button{width:25px;height:25px}}
 .chart rect.wb{fill-opacity:.35;stroke-width:1.2}
 .chart rect.wb.cp{fill:var(--pos);stroke:var(--pos)}.chart rect.wb.cc{fill:var(--sun);stroke:var(--sun)}.chart rect.wb.cf{fill:var(--bat);stroke:var(--bat)}
@@ -547,12 +542,13 @@ function chHead2(t,pOk,nOk,fn,what,seg){return '<section class="card chart" styl
 function chHead(t,iv,seg){return chHead2(t,iv>0,!!hView,'hStep','day',seg);}
 // Overview period is remembered in this browser.
 var ovPeriod='d',wEnd=0,curW=null,monthView=0,yearView=0,summaryYears={},calendarStart=0,calendarEnd=0,calendarWindow=null;
-try{var savedPeriod=localStorage.getItem('ovMode');if(['d','w','m','y','calendar'].indexOf(savedPeriod)>=0)ovPeriod=savedPeriod;}catch(e){}
+try{var savedPeriod=localStorage.getItem('ovMode');if(['d','w','m','y','calendar','cycle'].indexOf(savedPeriod)>=0)ovPeriod=savedPeriod;}catch(e){}
 function ovSeg(){return '<span class="seg" role="group" aria-label="Overview period">'+
-    [['d','Day'],['w','Week'],['m','Month'],['y','Year'],['calendar','Calendar']].map(function(a){
+    [['d','Day'],['w','Week'],['m','Month'],['y','Year'],['calendar','Calendar'],['cycle','Billing Cycle']].map(function(a){
       return '<button type="button" class="'+(ovPeriod===a[0]?'on':'')+'" aria-pressed="'+(ovPeriod===a[0])+'" onclick="ovMode(\''+a[0]+'\')">'+a[1]+'</button>';
     }).join('')+'</span>';}
-function ovMode(p){ovPeriod=p;try{localStorage.setItem('ovMode',p);}catch(e){}hSel=null;if(lastData)render(lastData);if(p==='calendar')calendarDialog();}
+function ovMode(p){if(p==='calendar'){calendarDialog();return;}if(p==='cycle'){billingSettings();return;}
+  ovPeriod=p;try{localStorage.setItem('ovMode',p);}catch(e){}hSel=null;if(lastData)render(lastData);}
 function chWidth(){var app=document.getElementById('app');return Math.max(260,Math.round(app&&app.clientWidth?app.clientWidth-70:600));}
 function chHours(g,L,pw,n,step,H){[[6,'6'],[12,'Noon'],[18,'18']].forEach(function(a){var x=(L+a[0]*60/step*pw/n).toFixed(1);
     g.s+='<text x="'+x+'" y="'+(H-6)+'" text-anchor="middle">'+a[1]+'</text>';});}
@@ -642,30 +638,37 @@ function billingCycle(c,day,minute){
 function calendarDefaults(){
   if(calendarStart&&calendarEnd)return;
   try{
-    var saved=localStorage.getItem('calendarRange'),parts=saved&&saved.split(',');
-    if(parts&&parts.length===2&&/^\d{8}$/.test(parts[0])&&/^\d{8}$/.test(parts[1])){
-      var first=Number(parts[0]),last=Number(parts[1]),storedWindow=localStorage.getItem('calendarWindow');
-      if(first>=20000101&&first<=last&&last<=(storedWindow?billingMax():calendarMax())&&dKey(dDate(first))===first&&dKey(dDate(last))===last){
-        calendarStart=first;calendarEnd=last;
-        calendarWindow=null;
-        if(storedWindow){try{var w=JSON.parse(storedWindow);
-          if(w&&w.first===first&&w.last===last&&Number.isInteger(w.startTime)&&w.startTime>=0&&w.startTime<1440&&
-            Number.isInteger(w.endTime)&&w.endTime>=0&&w.endTime<=1440&&w.endDay===(w.endTime===0?addDays(last,1):last)&&
-            typeof w.skipFirst==='boolean')calendarWindow=w;else console.warn('Invalid saved billing window');
-        }catch(e){console.warn('Unable to load billing window:',e);}}
-        return;
+    var saved=localStorage.getItem('calendarSelection'),w=saved&&JSON.parse(saved);
+    if(w&&calendarValid(w.first,w.endDay,w.startTime,w.endTime)&&w.endDay<=calendarMax()){
+      calendarStart=w.first;calendarWindow=calendarMakeWindow(w.first,w.endDay,w.startTime,w.endTime);calendarEnd=calendarWindow.last;return;
+    }
+    if(saved)console.warn('Invalid saved calendar range');
+    var old=localStorage.getItem('calendarRange'),parts=old&&old.split(',');
+    if(!localStorage.getItem('calendarWindow')&&parts&&parts.length===2&&/^\d{8}$/.test(parts[0])&&/^\d{8}$/.test(parts[1])){
+      var first=Number(parts[0]),oldEnd=Number(parts[1]),end=addDays(oldEnd,1);
+      if(dKey(dDate(oldEnd))===oldEnd&&calendarValid(first,end,0,0)&&end<=calendarMax()){
+        calendarStart=first;calendarWindow=calendarMakeWindow(first,end,0,0);calendarEnd=calendarWindow.last;return;
       }
     }
-  }catch(e){}
-  calendarEnd=todayKey();calendarStart=addDays(calendarEnd,-6);
+  }catch(e){console.warn('Unable to load calendar range:',e);}
+  calendarStart=addDays(todayKey(),-6);calendarWindow=calendarMakeWindow(calendarStart,addDays(todayKey(),1),0,0);calendarEnd=calendarWindow.last;
 }
 function calendarISO(n){var s=String(n);return s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8);}
-function calendarSet(first,last,window){
-  calendarStart=first;calendarEnd=last;calendarWindow=window||null;ovPeriod='calendar';hSel=null;
-  try{localStorage.setItem('calendarRange',first+','+last);localStorage.setItem('ovMode','calendar');
-    if(calendarWindow)localStorage.setItem('calendarWindow',JSON.stringify(calendarWindow));else localStorage.removeItem('calendarWindow');}
-  catch(e){console.error('Unable to save date range:',e);alert('Unable to save the date range in this browser.');}
+function calendarValid(first,end,startTime,endTime){
+  return Number.isInteger(first)&&Number.isInteger(end)&&first>=20000101&&dKey(dDate(first))===first&&dKey(dDate(end))===end&&
+    Number.isInteger(startTime)&&startTime>=0&&startTime<1440&&Number.isInteger(endTime)&&endTime>=0&&endTime<1440&&
+    (end>first||end===first&&endTime>startTime);
+}
+function calendarMakeWindow(first,end,startTime,endTime){
+  return {first:first,last:endTime===0?addDays(end,-1):end,endDay:end,startTime:startTime,endTime:endTime,skipFirst:false};
+}
+function calendarSet(first,end,startTime,endTime){
+  var selected=calendarMakeWindow(first,end,startTime,endTime);
+  try{localStorage.setItem('calendarSelection',JSON.stringify(selected));localStorage.setItem('ovMode','calendar');}
+  catch(e){console.error('Unable to save date range:',e);alert('Unable to save the date range in this browser.');return false;}
+  calendarStart=first;calendarEnd=selected.last;calendarWindow=selected;ovPeriod='calendar';hSel=null;
   if(lastData)render(lastData);
+  return true;
 }
 function billingMinute(){
   var clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()),
@@ -678,7 +681,10 @@ function currentBill(){
   if(cycle.endDay<cycle.first||(cycle.endDay===cycle.first&&cycle.endTime<=cycle.startTime)){
     alert('The selected billing cycle has no duration this month.');return;
   }
-  calendarSet(cycle.first,cycle.last,cycle);
+  ovPeriod='cycle';hSel=null;
+  try{localStorage.setItem('ovMode','cycle');}
+  catch(e){console.error('Unable to save overview period:',e);alert('Unable to save the overview period in this browser.');}
+  if(lastData)render(lastData);
 }
 function billingTime(minutes){return ('0'+Math.floor(minutes/60)).slice(-2)+':'+('0'+minutes%60).slice(-2);}
 var billingDraftStart=0,billingDraftEnd=0,billingViewStart=0,billingViewEnd=0,billingStartDay=0,billingEndDay=0,billingLegacyEnd=null;
@@ -742,7 +748,7 @@ function billingSave(e){
   try{localStorage.setItem('billingCycle',JSON.stringify(c));}
   catch(err){console.error('Unable to save billing cycle:',err);alert('Unable to save the billing cycle in this browser.');return;}
   billingConfig=c;document.getElementById('billing-settings').close();
-  if(ovPeriod==='calendar'&&calendarWindow)currentBill();else if(lastData)render(lastData);
+  currentBill();
 }
 var calendarDraftStart=0,calendarDraftEnd=0,calendarViewStart=0,calendarViewEnd=0;
 function calendarMonth(n){var d=dDate(n);return dKey(new Date(d.getFullYear(),d.getMonth(),1));}
@@ -768,7 +774,8 @@ function calendarPanel(side,month,selected,billing){
   return h+'</div></div>';
 }
 function calendarDraw(focus){
-  var dialog=document.getElementById('calendar-dialog'),invalid=calendarDraftStart>calendarDraftEnd;
+  var dialog=document.getElementById('calendar-dialog'),form=dialog.querySelector('form'),
+    invalid=!calendarValid(calendarDraftStart,calendarDraftEnd,billingMinutes(form.elements.startTime.value),billingMinutes(form.elements.endTime.value));
   dialog.querySelector('.cal-panels').innerHTML=calendarPanel('start',calendarViewStart,calendarDraftStart)+calendarPanel('end',calendarViewEnd,calendarDraftEnd);
   dialog.querySelector('.cal-error').hidden=!invalid;
   dialog.querySelector('[type="submit"]').disabled=invalid;
@@ -785,8 +792,9 @@ function calendarPick(side,day){
   calendarDraw('[data-cal-day="'+side+'-'+day+'"]');
 }
 function calendarApply(e){
-  e.preventDefault();if(calendarDraftStart>calendarDraftEnd)return;
-  document.getElementById('calendar-dialog').close();calendarSet(calendarDraftStart,calendarDraftEnd);
+  e.preventDefault();var form=e.target,startTime=billingMinutes(form.elements.startTime.value),endTime=billingMinutes(form.elements.endTime.value);
+  if(!form.reportValidity()||!calendarValid(calendarDraftStart,calendarDraftEnd,startTime,endTime)){calendarDraw();return;}
+  if(calendarSet(calendarDraftStart,calendarDraftEnd,startTime,endTime))document.getElementById('calendar-dialog').close();
 }
 function calendarDialog(){
   calendarDefaults();
@@ -794,8 +802,10 @@ function calendarDialog(){
   if(!dialog){
     dialog=document.createElement('dialog');dialog.id='calendar-dialog';dialog.className='calendar-dialog';
     dialog.setAttribute('aria-labelledby','calendar-title');
-    dialog.innerHTML='<form onsubmit="calendarApply(event)"><h2 id="calendar-title">Select date range</h2><div class="cal-panels"></div>'+
-      '<div class="cal-error" role="alert" hidden>End date must not be before start date.</div><div class="actions">'+
+    dialog.innerHTML='<form onsubmit="calendarApply(event)"><h2 id="calendar-title">Select date range</h2><div class="cal-panels"></div><div class="cycle-fields">'+
+      '<div><label>Start time <input name="startTime" type="time" step="60" required onchange="calendarDraw()"></label></div>'+
+      '<div><label>End time <input name="endTime" type="time" step="60" required onchange="calendarDraw()"></label></div></div>'+
+      '<div class="cal-error" role="alert" hidden>End must be after start.</div><div class="actions">'+
       '<button class="btn" type="button" onclick="this.closest(\'dialog\').close()">Cancel</button><button class="btn pri" type="submit">Apply</button></div></form>';
     document.body.appendChild(dialog);
     dialog.addEventListener('click',function(e){
@@ -803,8 +813,10 @@ function calendarDialog(){
       if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close();
     });
   }
-  calendarDraftStart=calendarStart;calendarDraftEnd=calendarEnd;
-  calendarViewStart=calendarMonth(calendarStart);calendarViewEnd=calendarMonth(calendarEnd);calendarDraw();
+  calendarDraftStart=calendarStart;calendarDraftEnd=calendarWindow.endDay;
+  calendarViewStart=calendarMonth(calendarStart);calendarViewEnd=calendarMonth(calendarDraftEnd);
+  dialog.querySelector('form').elements.startTime.value=billingTime(calendarWindow.startTime);
+  dialog.querySelector('form').elements.endTime.value=billingTime(calendarWindow.endTime);calendarDraw();
   if(!dialog.open)dialog.showModal();
 }
 var tariffDays={},tariffClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',hourCycle:'h23'});
@@ -875,12 +887,6 @@ function billingLegend(value,unavailable,partial){
     '<span class="billing-total">Estimated cost <b>\u00a3'+f(value.bd+value.bn+value.bs,2)+'</b></span>'+
     (partial?'<span>Available data only</span>':'');
 }
-function calendarControls(billing){
-  if(!billing)return '';
-  return '<div class="calendar-range"><span class="cycle-group"><button class="btn" type="button" onclick="currentBill()">Show Billing Cycle</button>'+
-      '<button class="btn cycle-settings" type="button" aria-label="Billing cycle settings" onclick="billingSettings()">'+
-      '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M19.07 4.93l-1.42 1.42M6.35 17.65l-1.42 1.42"/><circle cx="12" cy="12" r="7"/></svg></button></span></div>';
-}
 function wHasBefore(e){var ds=(hist&&hist.days)||[];return ds.length>0&&ds[0]<=addDays(e,-7);}   // any day before this week?
 function wStep(dir){var t=todayKey(),e=wEnd||t,ne=addDays(e,7*dir);
   if(dir<0&&!wHasBefore(e))return;if(dir>0&&ne>=t)ne=0;wEnd=ne;hSel=null;if(lastData)render(lastData);}
@@ -900,7 +906,7 @@ function dayTot(n){var d;
 function overviewBars(items,title,prev,next,step,period,msg,partial,series,chargeDays){
   var billing=series===PERIOD_SERIES.billing,grid=series===PERIOD_SERIES.grid,
     billMissing=false,billAny=false,billTotals={bd:0,bn:0,bs:chargeDays*BILLING_RATES.standing},
-    h=chHead2(title,prev,next,step,period,ovSeg())+calendarControls(billing),n=items.length,W=chWidth(),
+    h=chHead2(title,prev,next,step,period,ovSeg()),n=items.length,W=chWidth(),
     H=138,L=period==='year'?58:34,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B,max=0,
     sums=series.map(function(){return 0;}),counts=series.map(function(){return 0;}),v,
     rateDay=0,rateNight=0,rateMissing=false;
@@ -1050,7 +1056,8 @@ function calendarSlice(day,d,from,to){
 }
 function calendarChart(kind){
     calendarDefaults();
-    var today=todayKey(),first=calendarStart,last=calendarEnd,entries={},msg='',items=[],partial=false,
+    var selectedWindow=ovPeriod==='cycle'?billingCycle(billingConfig,todayKey(),billingMinute()):calendarWindow,
+      today=todayKey(),first=ovPeriod==='cycle'?selectedWindow.first:calendarStart,last=ovPeriod==='cycle'?selectedWindow.last:calendarEnd,entries={},msg='',items=[],partial=false,
       count=standingDays(first,last,last),group=count<=62?'day':count<=730?'month':'year',
       firstYear=Math.floor(first/10000),lastYear=Math.floor(Math.min(last,today)/10000),year;
     for(year=firstYear;year<=lastYear;year++){
@@ -1060,9 +1067,9 @@ function calendarChart(kind){
       if(!entry||entry.loading){msg='Loading\u2026';break;}
       if(entry.error){msg='Unable to load history';break;}
     }
-    if(calendarWindow&&!msg){
+    if(selectedWindow&&!msg){
       [first,last].forEach(function(n){
-        var from=n===first?calendarWindow.startTime:0,to=n===last&&calendarWindow.endTime!==0?calendarWindow.endTime:1440;
+        var from=n===first?selectedWindow.startTime:0,to=n===last&&selectedWindow.endTime!==0?selectedWindow.endTime:1440;
         if(n>today||from===0&&to===1440)return;
         if(n===today){if(!hist||!hist.s)msg='Loading\u2026';return;}
         var entry=entries[Math.floor(n/10000)];
@@ -1079,10 +1086,10 @@ function calendarChart(kind){
         current={key:key,n:n,t:null,chargeDays:0,axis:group==='day'?dt.getDate()+'/'+(dt.getMonth()+1):label,label:label,rateMissing:false};
         items.push(current);
       }
-      if(n<=today&&!(calendarWindow&&n===first&&calendarWindow.skipFirst))current.chargeDays++;
+      if(n<=today&&!(selectedWindow&&n===first&&selectedWindow.skipFirst))current.chargeDays++;
       var val=msg||n>today?null:n===today?dayTot(n):entries[Math.floor(n/10000)].days[n];
-      if(val&&calendarWindow){
-        var from=n===first?calendarWindow.startTime:0,to=n===last&&calendarWindow.endTime!==0?calendarWindow.endTime:1440;
+      if(val&&selectedWindow){
+        var from=n===first?selectedWindow.startTime:0,to=n===last&&selectedWindow.endTime!==0?selectedWindow.endTime:1440;
         if(from!==0||to!==1440){
           var data=n===today?hist:hOld[n];
           val=data&&typeof data==='object'?calendarSlice(n,data,from,to):null;
@@ -1103,8 +1110,8 @@ function calendarChart(kind){
     }
     items.forEach(function(item){if(item.t&&item.rateMissing){item.t.id=null;item.t.inight=null;}});
     var title=(kind==='p'?'Solar production':kind==='c'?'Consumption':kind==='billing'?'Billing':'Grid import & export')+
-      ' '+calendarISO(first)+(calendarWindow?' '+billingTime(calendarWindow.startTime):'')+' \u2013 '+
-      calendarISO(calendarWindow?calendarWindow.endDay:last)+(calendarWindow?' '+billingTime(calendarWindow.endTime):'');
+      ' '+calendarISO(first)+(selectedWindow?' '+billingTime(selectedWindow.startTime):'')+' \u2013 '+
+      calendarISO(selectedWindow?selectedWindow.endDay:last)+(selectedWindow?' '+billingTime(selectedWindow.endTime):'');
     var chargeDays=items.reduce(function(sum,item){return sum+item.chargeDays;},0);
     return overviewBars(items,title,false,false,'periodStep','calendar',msg,partial,PERIOD_SERIES[kind],chargeDays);
 }
@@ -1141,7 +1148,7 @@ function consChart(){
   return h+g+'<div class="lgd">'+lg+'</div></section>';
 }
 function gridChart(){
-  if(ovPeriod!=='d')return ovPeriod==='w'?weekChart('grid'):ovPeriod==='calendar'?calendarChart('grid'):periodChart('grid');
+  if(ovPeriod!=='d')return ovPeriod==='w'?weekChart('grid'):ovPeriod==='calendar'||ovPeriod==='cycle'?calendarChart('grid'):periodChart('grid');
   var cd=chDay(),d=cd.d,h=chHead('Grid import & export '+dayName(cd.day),cd.iv,ovSeg());
   var n=d.s.length,W=chWidth(),H=138,L=34,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B,max=0,im=0,ex=0,i,v;
   function I(k){return d.i&&d.i[k]!=null?d.i[k]:null;}
@@ -1176,8 +1183,8 @@ function gridChart(){
   return h+g+'<div class="lgd">'+lg+'</div></section>';
 }
 function billingChart(){
-  if(ovPeriod!=='d')return ovPeriod==='w'?weekChart('billing'):ovPeriod==='calendar'?calendarChart('billing'):periodChart('billing');
-  var cd=chDay(),d=cd.d,h=chHead('Billing '+dayName(cd.day),cd.iv,ovSeg())+calendarControls(true),
+  if(ovPeriod!=='d')return ovPeriod==='w'?weekChart('billing'):ovPeriod==='calendar'||ovPeriod==='cycle'?calendarChart('billing'):periodChart('billing');
+  var cd=chDay(),d=cd.d,h=chHead('Billing '+dayName(cd.day),cd.iv,ovSeg()),
     rates=tariffSplit(cd.day,d.i,d.step),win=tariffWindow(cd.day),costs=billingValues(rates?{id:rates.day,inight:rates.night}:null,1),
     n=d.s.length,W=chWidth(),H=138,L=44,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B,values=[],max=0;
   for(var k=0;k<n;k++){
@@ -1306,7 +1313,7 @@ function render(d){
   if(showChart){
     if(ovPeriod==='d')h+=chart()+consChart();
     else if(ovPeriod==='w')h+=weekChart('p')+weekChart('c');
-    else if(ovPeriod==='calendar')h+=calendarChart('p')+calendarChart('c');
+    else if(ovPeriod==='calendar'||ovPeriod==='cycle')h+=calendarChart('p')+calendarChart('c');
     else h+=periodChart('p')+periodChart('c');
   }
   if(showGridChart)h+=gridChart()+billingChart();

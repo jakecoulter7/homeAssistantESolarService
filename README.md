@@ -40,12 +40,12 @@ solar production (kW), use in the house, power to or from the grid, and the batt
 is charging or discharging. Top left is today's production; top right is the weather (or the moon at night).
 
 **Charts**: solar production, house consumption, grid import, grid export and battery level in 5-minute
-steps. Use **Day / Week / Month / Year / Calendar** to switch between the daily curve, weekly
-and monthly daily totals, a calendar year's monthly totals, or a selected inclusive date range.
-Select **Calendar** again to change its dates. Calendar uses daily bars for up to 62 days, monthly bars for
+steps. Use **Day / Week / Month / Year / Calendar / Billing Cycle** to switch between periods.
+Select **Calendar** to choose an independent date and time range; its default times are midnight.
+The end time is exclusive, so 00:00 ends at the start of the selected date. Calendar uses daily bars for up to 62 days, monthly bars for
 up to 730 days, and yearly bars for longer ranges.
-The **Show Billing Cycle** button selects the most recently started billing cycle. Its settings button lets
-you choose example start and end dates on calendars and set their times, saved in the current browser. The
+Select **Billing Cycle** to edit and show the most recently started billing cycle. Choose example start and
+end dates on the calendars and set their times, saved separately from Calendar in the current browser. The
 cycle repeats monthly with the same day numbers and month offset; a day missing from a shorter month uses
 that month's last day. The default runs from 22:00 on the 4th to 22:00 on the next 4th.
 Start times are inclusive and end times exclusive. The estimate includes recorded usage and standing charges
