@@ -160,7 +160,7 @@ base=snap();update();
 )SETUPTAIL";
 
 static const char DASH_CSS[] = R"rawliteral(
-:root{--sun:#e59a00;--pos:#1f9d62;--imp:#d9341f;--exp:#086b3b;--neg:#d9341f;--bat:#1a6fd6;--day:#9564d4;--night:#d8b4fe}
+:root{--sun:#e59a00;--pos:#1f9d62;--imp:#d9341f;--exp:#086b3b;--neg:#d9341f;--bat:#1a6fd6;--day:#9564d4;--night:#d8b4fe;--imp-day:#bd3026;--imp-night:#ff8578}
 @media(prefers-color-scheme:dark){:root{--sun:#ffb62e;--pos:#3ccf8e;--imp:#ff5a45;--exp:#14874d;--neg:#ff5a45;--bat:#6aa9ff}}
 :root{--hh:calc(56px + env(safe-area-inset-top,0px))}
 .top b{font-size:20px}
@@ -248,11 +248,15 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .chart rect.wb.cday{fill:var(--day);fill-opacity:.85;stroke:none}
 .chart rect.wb.cnight{fill:var(--night);fill-opacity:.85;stroke:none}
 .chart rect.wb.cstanding{fill:var(--mut);fill-opacity:.7;stroke:none}
+.chart rect.wb.cid{fill:var(--imp-day);fill-opacity:.85;stroke:none}
+.chart rect.wb.cin{fill:var(--imp-night);fill-opacity:.85;stroke:none}
 .chart .rate-cut{stroke:var(--mut);stroke-width:1;stroke-dasharray:3 2}
 .chart .lgd .billing-total{white-space:normal}
 .lgd i.cday,.chart .cur .cday{background:var(--day);fill:var(--day)}
 .lgd i.cnight,.chart .cur .cnight{background:var(--night);fill:var(--night)}
 .lgd i.cstanding,.chart .cur .cstanding{background:var(--mut);fill:var(--mut)}
+.lgd i.cid,.chart .cur .ci.cid{background:var(--imp-day);fill:var(--imp-day)}
+.lgd i.cin,.chart .cur .ci.cin{background:var(--imp-night);fill:var(--imp-night)}
 .chart svg[data-cur]{touch-action:pan-y;cursor:crosshair;-webkit-user-select:none;user-select:none}
 .chart .cur{pointer-events:none}.chart .cur line{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}
 .chart .cur .cd{stroke:var(--surf);stroke-width:1}.chart .cur .bx{fill:var(--surf);stroke:var(--line);opacity:.96}
@@ -607,6 +611,20 @@ function standingDays(first,last,today){
   function utc(n){return Date.UTC(Math.floor(n/10000),Math.floor(n/100)%100-1,n%100);}
   return Math.round((utc(last)-utc(first))/86400000)+1;
 }
+function importClass(day,step,k){
+  var win=day?tariffWindow(day):null,hour=k*step/60;
+  if(!win||(win.repeated&&hour>=1&&hour<2))return 'ci';
+  return 'ci '+(hour>=win.start&&hour<win.end?'cin':'cid');
+}
+function importLegend(){
+  return '<span><i class="cid"></i>Daytime import <i class="cin"></i>Nighttime import</span>';
+}
+function tariffMarkers(win,L,pw,n,step,T,bottom){
+  return [win.start,win.end].map(function(hour){var x=L+pw*hour*60/(n*step);
+    return '<line class="rate-cut" x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="'+T+'" y2="'+bottom.toFixed(1)+'"/>'+
+      '<text x="'+x.toFixed(1)+'" y="'+(T+12)+'" text-anchor="middle">'+('0'+hour).slice(-2)+':00</text>';
+  }).join('');
+}
 var BILLING_RATES={day:.3649,night:.1719,standing:.1333};
 function billingValues(value,days){
   if(!value||value.id==null||value.inight==null)return null;
@@ -677,7 +695,11 @@ function overviewBars(items,title,prev,next,step,period,msg,partial,series,charg
   items.forEach(function(item,k){var cx=L+(k+0.5)*gw,x=value(item),base=0;
     if(x)series.forEach(function(s){if(x[s.key]!=null){
       var w=grid?bw*2/3:bw,offset=grid&&s.key==='e'?bw/3:0;
-      if(billing){var y=Y(base+x[s.key]);
+      if(grid&&s.key==='i'&&x.id!=null&&x.inight!=null){
+        var left=cx-bw/2,yd=Y(x.id),yt=Y(x.id+x.inight);
+        if(x.id>0)g+='<rect class="wb ci cid" x="'+left.toFixed(3)+'" y="'+yd.toFixed(1)+'" width="'+w.toFixed(3)+'" height="'+(Y(0)-yd).toFixed(1)+'"/>';
+        if(x.inight>0)g+='<rect class="wb ci cin" x="'+left.toFixed(3)+'" y="'+yt.toFixed(1)+'" width="'+w.toFixed(3)+'" height="'+(yd-yt).toFixed(1)+'"/>';
+      }else if(billing){var y=Y(base+x[s.key]);
         if(x[s.key]>0)g+='<rect class="wb '+s.cls+'" x="'+(cx-bw/2).toFixed(3)+'" y="'+y.toFixed(1)+'" width="'+bw.toFixed(3)+'" height="'+(Y(base)-y).toFixed(1)+'"/>';
         base+=x[s.key];
       }else g+=bar(cx-bw/2+offset,x[s.key],s.cls,w);}});
@@ -690,7 +712,7 @@ function overviewBars(items,title,prev,next,step,period,msg,partial,series,charg
   var lg=billing?billingLegend(billAny&&!billMissing&&!msg?billTotals:null,
     msg||(billMissing?'Tariff breakdown unavailable':'No billing history available'),partial):
     series.map(function(s,j){return '<span><i class="'+s.cls+'"></i>'+s.label+' <b>'+kwh(j)+' kWh</b></span>';}).join('')+
-    (some&&partial?'<span>Available data only</span>':'');
+    (grid?importLegend():'')+(some&&partial?'<span>Available data only</span>':'');
   return h+g+'<div class="lgd">'+lg+'</div></section>';
 }
 var PERIOD_SERIES={
@@ -804,7 +826,7 @@ function gridChart(){
   var n=d.s.length,W=chWidth(),H=138,L=34,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B,max=0,im=0,ex=0,i,v;
   function I(k){return d.i&&d.i[k]!=null?d.i[k]:null;}
   function E(k){return d.e&&d.e[k]!=null?d.e[k]:null;}
-  var anyI=false,anyE=false,partial=false;
+  var anyI=false,anyE=false,partial=false,win=cd.day?tariffWindow(cd.day):null;
   for(i=0;i<n;i++){
     if(I(i)!=null){max=Math.max(max,I(i));im+=I(i);anyI=true;}else if(d.s[i]!=null)partial=true;
     if(E(i)!=null){max=Math.max(max,E(i));ex+=E(i);anyE=true;}else if(d.s[i]!=null)partial=true;
@@ -816,10 +838,11 @@ function gridChart(){
   function bar(k,w,cls){if(!(w>0))return '';var y=Y(w);
     return '<rect class="wb '+cls+'" x="'+(X(k)-bw/2+(cls==='ce'?bw/3:0)).toFixed(3)+'" y="'+y.toFixed(1)+'" width="'+(bw*2/3).toFixed(3)+'" height="'+(T+ph-y).toFixed(1)+'"/>';}
   curD=d;
-  var g='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Grid import and export" data-cur="ie" data-w="'+W+'" data-l="'+L+'" data-pw="'+pw+'" data-n="'+n+'" data-t="'+T+'" data-ph="'+ph+'" data-top="'+top+'">';
+  var g='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Grid import and export" data-cur="ie" data-day="'+cd.day+'" data-w="'+W+'" data-l="'+L+'" data-pw="'+pw+'" data-n="'+n+'" data-t="'+T+'" data-ph="'+ph+'" data-top="'+top+'">';
   for(v=0;v<=top+1e-9;v+=st)g+='<line class="gl" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v*1000).toFixed(1)+'" y2="'+Y(v*1000).toFixed(1)+'"/>'+
     '<text x="'+(L-6)+'" y="'+(Y(v*1000)+4).toFixed(1)+'" text-anchor="end">'+(v?f(v,st<1?1:0):'kW')+'</text>';
-  for(i=0;i<n;i++)g+=bar(i,I(i),'ci')+bar(i,E(i),'ce');
+  for(i=0;i<n;i++)g+=bar(i,I(i),importClass(cd.day,d.step,i))+bar(i,E(i),'ce');
+  if(win)g+=tariffMarkers(win,L,pw,n,d.step,T,Y(0));
   var hg={s:''};chHours(hg,L,pw,n,d.step,H);g+=hg.s;
   g+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(0).toFixed(1)+'" y2="'+Y(0).toFixed(1)+'"/>';
   if(d.slot>=0)g+='<line class="now" x1="'+X(d.slot).toFixed(1)+'" x2="'+X(d.slot).toFixed(1)+'" y1="'+T+'" y2="'+Y(0).toFixed(1)+'"/>';
@@ -827,7 +850,7 @@ function gridChart(){
   var kwh=function(w,any){return cd.msg||!any?'–':f(w*d.step/60000,1);};
   var lg='<span><i class="ci"></i>Grid import <b>'+kwh(im,anyI)+' kWh</b></span>'+
     '<span><i class="ce"></i>Grid export <b>'+kwh(ex,anyE)+' kWh</b></span>'+
-    ((anyI||anyE)&&partial?'<span>Partial history</span>':'');
+    importLegend()+((anyI||anyE)&&partial?'<span>Partial history</span>':'');
   return h+g+'<div class="lgd">'+lg+'</div></section>';
 }
 function billingChart(){
@@ -853,10 +876,7 @@ function billingChart(){
     if(value[s.key]>0)g+='<rect class="wb '+s.cls+'" x="'+(X(i)-bw/2).toFixed(3)+'" y="'+y.toFixed(1)+'" width="'+bw.toFixed(3)+'" height="'+(Y(base)-y).toFixed(1)+'"/>';
     base+=value[s.key];
   });});
-  [win.start,win.end].forEach(function(hour){var x=L+pw*hour*60/(n*d.step);
-    g+='<line class="rate-cut" x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="'+T+'" y2="'+Y(0).toFixed(1)+'"/>'+
-      '<text x="'+x.toFixed(1)+'" y="'+(T+12)+'" text-anchor="middle">'+('0'+hour).slice(-2)+':00</text>';
-  });
+  g+=tariffMarkers(win,L,pw,n,d.step,T,Y(0));
   var hg={s:''};chHours(hg,L,pw,n,d.step,H);g+=hg.s;
   g+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(0).toFixed(1)+'" y2="'+Y(0).toFixed(1)+'"/>';
   if(d.slot>=0)g+='<line class="now" x1="'+X(d.slot).toFixed(1)+'" x2="'+X(d.slot).toFixed(1)+'" y1="'+T+'" y2="'+Y(0).toFixed(1)+'"/>';
@@ -921,7 +941,7 @@ function curDraw(){
     else if(ds.cur==='ie'){var top=+ds.top*1000;
       rows=[];
       if(d.e&&d.e[k]!=null){var EX=d.e[k];v+='<circle class="cd ce" cx="'+x.toFixed(1)+'" cy="'+Y(EX/top).toFixed(1)+'" r="3"/>';rows.push(['Export',f(EX/1000,2)+' kW','ce']);}
-      if(d.i&&d.i[k]!=null){var IM=d.i[k];v+='<circle class="cd ci" cx="'+x.toFixed(1)+'" cy="'+Y(IM/top).toFixed(1)+'" r="3"/>';rows.push(['Import',f(IM/1000,2)+' kW','ci']);}}
+      if(d.i&&d.i[k]!=null){var IM=d.i[k],ic=importClass(+ds.day,d.step,k);v+='<circle class="cd '+ic+'" cx="'+x.toFixed(1)+'" cy="'+Y(IM/top).toFixed(1)+'" r="3"/>';rows.push(['Import',f(IM/1000,2)+' kW',ic]);}}
     else if(ds.cur==='bill'){
       var cost=billingSlot(+ds.day,d.i,d.step,k,!!tariffSplit(+ds.day,d.i,d.step));
       if(cost)rows=PERIOD_SERIES.billing.filter(function(s){return cost[s.key]!=null&&(cost[s.key]>0||s.key!=='bs');})
