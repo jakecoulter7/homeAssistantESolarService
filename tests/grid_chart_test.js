@@ -85,6 +85,21 @@ assert.equal(splitImport[0].width, splitImport[1].width);
 assert.ok(Math.abs(splitImport[0].height / splitImport[1].height - 3 / 7) < .01);
 checkPair([{ ...splitImport[0], height: splitImport[0].height + splitImport[1].height }, splitImport[2]], true);
 assert.doesNotMatch(cleanGrid, /cday|cnight|Estimated cost|rate-breakdown/);
+assert.match(cleanGrid, /Daytime import <b>3\.0 kWh \(30%\)/);
+assert.match(cleanGrid, /Nighttime import <b>7\.0 kWh \(70%\)/);
+const partialGrid = context.overviewBars([
+  items[0], { t: null },
+], '', false, false, '', 'month', '', true, context.PERIOD_SERIES.grid, 8);
+assert.match(partialGrid, /3\.0 kWh \(30%\)/);
+assert.match(partialGrid, /7\.0 kWh \(70%\)/);
+assert.match(partialGrid, /Available data only/);
+const unknownGrid = context.overviewBars([
+  items[0], { t: { i: 1, e: 0, id: null, inight: null } },
+], '', false, false, '', 'year', '', false, context.PERIOD_SERIES.grid, 8);
+assert.match(unknownGrid, /Tariff breakdown unavailable/);
+assert.doesNotMatch(unknownGrid, /30%|70%/);
+assert.match(context.importLegend(0, 0, 0), /0\.0 kWh \(–\)/);
+assert.doesNotMatch(context.importLegend(null, null, null), /NaN|Infinity|0\.0/);
 const stacked = context.overviewBars(items, 'Billing', false, false, '', 'week', '', false, context.PERIOD_SERIES.billing, 7);
 assert.match(stacked, /class="wb cday"/);
 assert.match(stacked, /class="wb cnight"/);
@@ -112,6 +127,8 @@ assert.deepEqual(bars(graph).map((bar) => bar.tariff),
   Array.from({ length: 24 }, (_, hour) => hour >= 1 && hour < 8 ? 'cin' : 'cid'));
 assert.match(graph, /01:00/);
 assert.match(graph, /08:00/);
+assert.match(graph, /Daytime import <b>17\.0 kWh \(71%\)/);
+assert.match(graph, /Nighttime import <b>7\.0 kWh \(29%\)/);
 context.chDay = () => ({ d: daily, day: 20260701, iv: false, msg: '' });
 const summerGrid = context.gridChart();
 assert.deepEqual(bars(summerGrid).map((bar) => bar.tariff),
