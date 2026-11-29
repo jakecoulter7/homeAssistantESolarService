@@ -251,6 +251,8 @@ context.localStorage = {
 };
 context.lastData = null;
 context.billingMinute = () => 1320;
+context.calendarSet(20261101, 20261103, 0, 0);
+const savedCalendar = storage.get('calendarSelection');
 for (const [today, start, end] of [
   [20261129, 20261104, 20261204],
   [20261201, 20261104, 20261204],
@@ -260,22 +262,36 @@ for (const [today, start, end] of [
 ]) {
   context.hist.day = today;
   context.currentBill();
-  assert.equal(context.calendarStart, start);
-  assert.equal(context.calendarEnd, end);
-  assert.equal(context.ovPeriod, 'calendar');
-  assert.equal(storage.get('calendarRange'), `${start},${end}`);
-  assert.equal(storage.get('ovMode'), 'calendar');
-  assert.equal(context.calendarControls(false), '');
-  assert.doesNotMatch(context.calendarControls(true), /Change dates|Choose dates/);
-  assert.match(context.calendarControls(true), /Show Billing Cycle/);
-  assert.match(context.calendarControls(true), /class="cycle-group"/);
-  assert.match(context.calendarControls(true), /Billing cycle settings/);
+  assert.equal(context.billingCycle(context.billingConfig, today, 1320).first, start);
+  assert.equal(context.billingCycle(context.billingConfig, today, 1320).last, end);
+  assert.equal(context.ovPeriod, 'cycle');
+  assert.equal(storage.get('calendarSelection'), savedCalendar);
+  assert.equal(storage.get('ovMode'), 'cycle');
 }
 context.calendarStart = 0;
 context.calendarEnd = 0;
+context.hist.day = 20261129;
 context.calendarDefaults();
-assert.equal(context.calendarStart, 20240204);
-assert.equal(context.calendarEnd, 20240304);
+assert.equal(context.calendarStart, 20261101);
+assert.equal(context.calendarEnd, 20261102);
+assert.equal(context.calendarWindow.endDay, 20261103);
+assert.equal(context.calendarWindow.startTime, 0);
+assert.equal(context.calendarWindow.endTime, 0);
+assert.equal(context.calendarValid(20261101, 20261101, 0, 0), false);
+assert.equal(context.calendarValid(20261101, 20261101, 0, 60), true);
+assert.equal(context.calendarValid(20261101, 20261102, 60, 0), true);
+context.calendarSet(20261101, 20261103, 600, 900);
+assert.equal(context.calendarWindow.last, 20261103);
+assert.equal(context.calendarWindow.startTime, 600);
+assert.equal(context.calendarWindow.endTime, 900);
+context.calendarStart = 0;
+context.calendarEnd = 0;
+context.calendarDefaults();
+assert.equal(context.calendarWindow.startTime, 600);
+assert.equal(context.calendarWindow.endTime, 900);
+context.calendarSet(20261128, 20261129, 0, 0);
+assert.equal(context.calendarEnd, 20261128);
+assert.equal(context.calendarWindow.endDay, 20261129);
 context.calendarDraftStart = 20240204;
 context.calendarDraftEnd = 20240303;
 assert.match(context.calendarPanel('start', 20240201, 20240204), /From 29 Feb 2024/);
@@ -357,11 +373,18 @@ assert.match(warning, /no duration/);
 context.billingConfig = context.billingLoad();
 vm.runInContext(section('function ovSeg(', 'function chWidth('), context);
 let openedCalendars = 0;
+let openedCycles = 0;
 context.calendarDialog = () => { openedCalendars++; };
+context.billingSettings = () => { openedCycles++; };
 context.ovMode('calendar');
 context.ovMode('calendar');
+context.ovMode('cycle');
+context.ovMode('cycle');
 context.ovMode('d');
 assert.equal(openedCalendars, 2);
+assert.equal(openedCycles, 2);
+assert.match(context.ovSeg(), /Billing Cycle/);
+assert.doesNotMatch(context.ovSeg(), /Show Billing Cycle|Billing cycle settings/);
 
 const sample = { step: 60, s: Array(24).fill(1000), b: Array(24).fill(1000),
   g: Array(24).fill(500), p: Array(24).fill(2000), i: Array(24).fill(1000), e: Array(24).fill(200) };
@@ -383,6 +406,7 @@ context.summaryYears = { 2026: { days: { 20261128: { p: 48, c: 60, i: 24, e: 4.8
 context.dayTot = () => ({ p: 48, c: 60, i: 24, e: 4.8, id: 17, inight: 7 });
 context.calendarStart = 20261128;
 context.calendarEnd = 20261129;
+context.ovPeriod = 'calendar';
 context.calendarWindow = { first: 20261128, last: 20261129, endDay: 20261129,
   startTime: 30, endTime: 150, skipFirst: true };
 calendar = context.calendarChart('billing');
@@ -393,4 +417,11 @@ assert.equal(calendar[0][0].t.i, 23.5);
 assert.equal(calendar[0][1].t.i, 2.5);
 assert.equal(calendar[0][0].approximate, true);
 assert.equal(calendar[0][1].approximate, true);
+context.calendarWindow = context.calendarMakeWindow(20261128, 20261129, 0, 0);
+context.calendarStart = context.calendarWindow.first;
+context.calendarEnd = context.calendarWindow.last;
+calendar = context.calendarChart('billing');
+assert.equal(calendar[0].length, 1);
+assert.equal(calendar[0][0].t.i, 24);
+assert.equal(calendar[9], 1);
 console.log('Grid chart tests passed');
