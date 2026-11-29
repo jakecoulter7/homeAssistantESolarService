@@ -160,8 +160,8 @@ base=snap();update();
 )SETUPTAIL";
 
 static const char DASH_CSS[] = R"rawliteral(
-:root{--sun:#e59a00;--pos:#1f9d62;--exp:#086b3b;--neg:#d9341f;--bat:#1a6fd6}
-@media(prefers-color-scheme:dark){:root{--sun:#ffb62e;--pos:#3ccf8e;--exp:#14874d;--neg:#ff5a45;--bat:#6aa9ff}}
+:root{--sun:#e59a00;--pos:#1f9d62;--imp:#086b3b;--exp:#d9341f;--neg:#d9341f;--bat:#1a6fd6;--day:#9564d4;--night:#d8b4fe}
+@media(prefers-color-scheme:dark){:root{--sun:#ffb62e;--pos:#3ccf8e;--imp:#14874d;--exp:#ff5a45;--neg:#ff5a45;--bat:#6aa9ff}}
 :root{--hh:calc(56px + env(safe-area-inset-top,0px))}
 .top b{font-size:20px}
 .top .ghost{padding:5px 10px;font-size:13px}
@@ -239,27 +239,29 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .chart rect.wb{fill-opacity:.35;stroke-width:1.2}
 .chart rect.wb.cp{fill:var(--pos);stroke:var(--pos)}.chart rect.wb.cc{fill:var(--sun);stroke:var(--sun)}.chart rect.wb.cf{fill:var(--bat);stroke:var(--bat)}
 .chart rect.wb.ce{fill:var(--exp);stroke:var(--exp);fill-opacity:.75}
-.chart rect.wb.ci{fill:var(--neg);stroke:var(--neg);fill-opacity:.6}
+.chart rect.wb.ci{fill:var(--imp);stroke:var(--imp);fill-opacity:.6}
 @supports (fill:color-mix(in srgb,red,blue)){.chart rect.wb{fill-opacity:1}
 .chart rect.wb.cp{fill:color-mix(in srgb,var(--pos) 38%,var(--surf))}.chart rect.wb.cc{fill:color-mix(in srgb,var(--sun) 40%,var(--surf))}
 .chart rect.wb.cf{fill:color-mix(in srgb,var(--bat) 42%,var(--surf))}}
 .chart rect.wb.ce{fill:var(--exp);fill-opacity:.75;stroke:none}
-.chart rect.wb.ci{fill:var(--neg);fill-opacity:.6;stroke:none}
-.chart rect.wb.cday{fill:#ff8578;fill-opacity:.75;stroke:none}
-.chart rect.wb.cnight{fill:#bd3026;fill-opacity:.75;stroke:none}
+.chart rect.wb.ci{fill:var(--imp);fill-opacity:.6;stroke:none}
+.chart rect.wb.cday{fill:var(--day);fill-opacity:.85;stroke:none}
+.chart rect.wb.cnight{fill:var(--night);fill-opacity:.85;stroke:none}
+.chart rect.wb.cstanding{fill:var(--mut);fill-opacity:.7;stroke:none}
 .chart .rate-cut{stroke:var(--mut);stroke-width:1;stroke-dasharray:3 2}
-.chart .lgd .import-legend{white-space:normal}
-.chart .rate-breakdown{display:inline-flex;flex-wrap:wrap;gap:4px 10px}
-.chart .rate-breakdown i.day{background:#ff8578}.chart .rate-breakdown i.night{background:#bd3026}
+.chart .lgd .billing-total{white-space:normal}
+.lgd i.cday,.chart .cur .cday{background:var(--day);fill:var(--day)}
+.lgd i.cnight,.chart .cur .cnight{background:var(--night);fill:var(--night)}
+.lgd i.cstanding,.chart .cur .cstanding{background:var(--mut);fill:var(--mut)}
 .chart svg[data-cur]{touch-action:pan-y;cursor:crosshair;-webkit-user-select:none;user-select:none}
 .chart .cur{pointer-events:none}.chart .cur line{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}
 .chart .cur .cd{stroke:var(--surf);stroke-width:1}.chart .cur .bx{fill:var(--surf);stroke:var(--line);opacity:.96}
 .chart .cur text.ct{fill:var(--ink);font-size:16px}.chart .cur .tb{font-weight:700}
-.chart .cur .cp{fill:var(--pos)}.chart .cur .cc{fill:var(--sun)}.chart .cur .cf{fill:var(--bat)}.chart .cur .ce{fill:var(--exp)}.chart .cur .ci{fill:var(--neg)}
+.chart .cur .cp{fill:var(--pos)}.chart .cur .cc{fill:var(--sun)}.chart .cur .cf{fill:var(--bat)}.chart .cur .ce{fill:var(--exp)}.chart .cur .ci{fill:var(--imp)}
 .lgd{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:8px;font-size:13px;color:var(--mut)}
 .lgd b{color:var(--ink);font-weight:600}
 .lgd i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
-.lgd i.cp{background:var(--pos)}.lgd i.cc{background:var(--sun)}.lgd i.cf{background:var(--bat)}.lgd i.ce{background:var(--exp)}.lgd i.ci{background:var(--neg)}
+.lgd i.cp{background:var(--pos)}.lgd i.cc{background:var(--sun)}.lgd i.cf{background:var(--bat)}.lgd i.ce{background:var(--exp)}.lgd i.ci{background:var(--imp)}
 .card.flow{padding:0;overflow:hidden;margin:16px 0 10px}
 .flow svg{display:block;width:100%;aspect-ratio:600/415;max-height:450px}
 .flow{--sky1:#d6ecf8;--sky2:#f2f9fd;--gnd:#e9edf0;--pv:#3f63d3;--win:#f8e6a0;--wof:#c3cee0;
@@ -271,7 +273,7 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .flow .s1{stop-color:var(--sky1)}.flow .s2{stop-color:var(--sky2)}
 .flow .gnd{fill:var(--gnd)}.flow .cl{fill:var(--surf);opacity:.55}
 .flow .nd{fill:var(--surf);stroke:var(--line);stroke-width:4}
-.flow .nd.sun{stroke:var(--sun)}.flow .nd.imp{stroke:var(--neg)}.flow .nd.exp{stroke:var(--pos)}
+.flow .nd.sun{stroke:var(--sun)}.flow .nd.imp{stroke:var(--imp)}.flow .nd.exp{stroke:var(--exp)}
 .flow .trk{fill:var(--trk)}.flow .trb{stroke:var(--trk);stroke-width:3;stroke-linecap:round;fill:none}
 .flow .tl1{fill:var(--tl1)}.flow .tl2{fill:var(--tl2)}.flow .tlh{fill:var(--tlh)}
 .flow .tree{transform-box:fill-box;transform-origin:50% 100%;animation:sway 6s ease-in-out infinite}
@@ -298,7 +300,7 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .flow .fw{stroke:var(--line);stroke-width:3;stroke-linecap:round;fill:none}
 .flow .fw.on{stroke-width:5;stroke-dasharray:1 11;animation:fdot .9s linear infinite}
 .flow .fa{fill:none;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
-.flow .c-sun{stroke:var(--sun)}.flow .c-imp{stroke:var(--neg)}.flow .c-exp{stroke:var(--pos)}.flow .c-bat{stroke:var(--bat)}.flow .c-home{stroke:var(--ink)}
+.flow .c-sun{stroke:var(--sun)}.flow .c-imp{stroke:var(--imp)}.flow .c-exp{stroke:var(--exp)}.flow .c-bat{stroke:var(--bat)}.flow .c-home{stroke:var(--ink)}
 .flow text{fill:var(--ink);font-family:inherit}.flow .fs{fill:var(--mut);font-size:17px;font-weight:600}.flow .fb{font-size:30px;font-weight:700}
 .flow .fu{fill:var(--mut);font-size:17px;font-weight:500}.flow .fl{fill:var(--mut);font-size:15px;font-weight:500}
 @keyframes fdot{to{stroke-dashoffset:-12}}
@@ -605,13 +607,30 @@ function standingDays(first,last,today){
   function utc(n){return Date.UTC(Math.floor(n/10000),Math.floor(n/100)%100-1,n%100);}
   return Math.round((utc(last)-utc(first))/86400000)+1;
 }
-function tariffDetails(day,night,total,days){
-  if(total==null)return '';
-  if(day==null||night==null)return ' <span>Tariff breakdown unavailable</span>';
-  var pct=function(v){return total>0?f(100*v/total,0)+'%':'\u2013';};
-  return ' <span class="rate-breakdown">(<span><i class="day"></i>Day '+pct(day)+' '+f(day,1)+' kWh</span>'+
-    '<span><i class="night"></i>Night '+pct(night)+' '+f(night,1)+' kWh</span>)</span>'+
-    ' <span>Estimated cost \u00a3'+f(day*.3649+night*.1719+days*.1333,2)+' (2026 rates; recorded import + standing charge)</span>';
+var BILLING_RATES={day:.3649,night:.1719,standing:.1333};
+function billingValues(value,days){
+  if(!value||value.id==null||value.inight==null)return null;
+  return {bd:value.id*BILLING_RATES.day,bn:value.inight*BILLING_RATES.night,bs:days*BILLING_RATES.standing};
+}
+function billingItem(item){
+  return billingValues(item.t,item.chargeDays)||
+    (item.chargeDays>0?{bd:null,bn:null,bs:item.chargeDays*BILLING_RATES.standing}:null);
+}
+function billingSlot(day,values,step,k,standing){
+  var win=tariffWindow(day),hour=k*step/60,value=null;
+  if(values&&values[k]!=null&&!(win.repeated&&hour>=1&&hour<2)){
+    var night=hour>=win.start&&hour<win.end,energy=values[k]*step/60000;
+    value={bd:night?0:energy*BILLING_RATES.day,bn:night?energy*BILLING_RATES.night:0,bs:0};
+  }
+  if(k===0&&standing){value=value||{bd:null,bn:null,bs:0};value.bs=BILLING_RATES.standing;}
+  return value;
+}
+function billingLegend(value,unavailable,partial){
+  if(!value)return '<span>'+ (unavailable||'Billing unavailable') +'</span>';
+  return PERIOD_SERIES.billing.map(function(s){return '<span><i class="'+s.cls+'"></i>'+s.label+
+    ' <b>\u00a3'+f(value[s.key],2)+'</b></span>';}).join('')+
+    '<span class="billing-total">Estimated cost <b>\u00a3'+f(value.bd+value.bn+value.bs,2)+'</b></span>'+
+    (partial?'<span>Available data only</span>':'');
 }
 function wHasBefore(e){var ds=(hist&&hist.days)||[];return ds.length>0&&ds[0]<=addDays(e,-7);}   // any day before this week?
 function wStep(dir){var t=todayKey(),e=wEnd||t,ne=addDays(e,7*dir);
@@ -630,32 +649,37 @@ function dayTot(n){var d;
   return any?{p:p*k,c:c*k,i:anyI?im*k:null,e:anyE?ex*k:null,
     id:rates?rates.day:null,inight:rates?rates.night:null}:null;}
 function overviewBars(items,title,prev,next,step,period,msg,partial,series,chargeDays){
-  var h=chHead2(title,prev,next,step,period,ovSeg()),n=items.length,W=chWidth(),
+  var billing=series===PERIOD_SERIES.billing,grid=series===PERIOD_SERIES.grid,
+    billMissing=false,billAny=false,billTotals={bd:0,bn:0,bs:chargeDays*BILLING_RATES.standing},
+    h=chHead2(title,prev,next,step,period,ovSeg()),n=items.length,W=chWidth(),
     H=138,L=period==='year'?58:34,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B,max=0,
-    sums=series.map(function(){return 0;}),counts=series.map(function(){return 0;}),v,
-    rateDay=0,rateNight=0,rateMissing=false,rateAny=false;
-  items.forEach(function(item){var x=item.t;if(x)series.forEach(function(s,j){
-    if(x[s.key]!=null){max=Math.max(max,x[s.key]);sums[j]+=x[s.key];counts[j]++;
-      if(s.key==='i'){rateAny=true;if(x.id==null||x.inight==null)rateMissing=true;
-        else{rateDay+=x.id;rateNight+=x.inight;}}}});});
+    sums=series.map(function(){return 0;}),counts=series.map(function(){return 0;}),v;
+  function value(item){return billing?billingItem(item):item.t;}
+  items.forEach(function(item){
+    var x=value(item);
+    if(billing){if(item.t&&item.t.i!=null&&(!x||x.bd==null||x.bn==null))billMissing=true;
+      if(!x||x.bd==null||x.bn==null){if(item.chargeDays>0)partial=true;}
+      else{billAny=true;billTotals.bd+=x.bd;billTotals.bn+=x.bn;}}
+    if(x)series.forEach(function(s,j){
+      if(x[s.key]!=null){max=Math.max(max,billing?x.bd+x.bn+x.bs:x[s.key]);sums[j]+=x[s.key];counts[j]++;}});
+  });
   var some=counts.some(function(count){return count>0;});
-  var mk=Math.max(max,1),unit=Math.pow(10,Math.floor(Math.log(Math.max(mk/4,1))/Math.LN10));
+  var mk=Math.max(max,billing?0.05:1),unit=Math.pow(10,Math.floor(Math.log(billing?mk/4:Math.max(mk/4,1))/Math.LN10));
   var st=[1,2,5,10].map(function(x){return x*unit;}).filter(function(x){return Math.ceil(mk/x)<=4;})[0],top=st*Math.ceil(mk/st);
   function Y(k){return T+ph-ph*k/top;}
   var gw=pw/n,bw=Math.min(gw*0.68,40);
   function bar(x,k,c,w){if(!(k>0))return '';var y=Y(k);
     return '<rect class="wb '+c+'" x="'+x.toFixed(3)+'" y="'+y.toFixed(1)+'" width="'+(w||bw).toFixed(3)+'" height="'+(T+ph-y).toFixed(1)+'" rx="'+(c==='ci'||c==='ce'?0:1.5)+'"/>';}
-  var metric=series.length>1?'grid':series[0].key,
+  var metric=billing?'billing':grid?'grid':series[0].key,
     g='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+title+'" data-cur="w" data-series="'+metric+'" data-w="'+W+'" data-l="'+L+'" data-pw="'+pw+'" data-n="'+n+'" data-t="'+T+'" data-ph="'+ph+'">';
   for(v=0;v<=top+1e-9;v+=st)g+='<line class="gl" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'"/>'+
-    '<text x="'+(L-6)+'" y="'+(Y(v)+4).toFixed(1)+'" text-anchor="end">'+(v?f(v,0):'kWh')+'</text>';
-  items.forEach(function(item,k){var cx=L+(k+0.5)*gw,x=item.t;
+    '<text x="'+(L-6)+'" y="'+(Y(v)+4).toFixed(1)+'" text-anchor="end">'+(v?f(v,billing&&st<1?2:0):billing?'\u00a3':'kWh')+'</text>';
+  items.forEach(function(item,k){var cx=L+(k+0.5)*gw,x=value(item),base=0;
     if(x)series.forEach(function(s){if(x[s.key]!=null){
-      var grid=series.length>1,w=grid?bw*2/3:bw,offset=grid&&s.key==='e'?bw/3:0;
-      if(s.key==='i'&&x.id!=null&&x.inight!=null){
-        var left=cx-bw/2,yd=Y(x.id),yt=Y(x.id+x.inight);
-        if(x.id>0)g+='<rect class="wb cday" x="'+left.toFixed(3)+'" y="'+yd.toFixed(1)+'" width="'+w.toFixed(3)+'" height="'+(Y(0)-yd).toFixed(1)+'"/>';
-        if(x.inight>0)g+='<rect class="wb cnight" x="'+left.toFixed(3)+'" y="'+yt.toFixed(1)+'" width="'+w.toFixed(3)+'" height="'+(yd-yt).toFixed(1)+'"/>';
+      var w=grid?bw*2/3:bw,offset=grid&&s.key==='e'?bw/3:0;
+      if(billing){var y=Y(base+x[s.key]);
+        if(x[s.key]>0)g+='<rect class="wb '+s.cls+'" x="'+(cx-bw/2).toFixed(3)+'" y="'+y.toFixed(1)+'" width="'+bw.toFixed(3)+'" height="'+(Y(base)-y).toFixed(1)+'"/>';
+        base+=x[s.key];
       }else g+=bar(cx-bw/2+offset,x[s.key],s.cls,w);}});
     if(item.axis&&(n<=7||k%(n>12?5:(W<400?2:1))===0))
       g+='<text x="'+cx.toFixed(1)+'" y="'+(H-6)+'" text-anchor="middle">'+item.axis+'</text>';});
@@ -663,22 +687,24 @@ function overviewBars(items,title,prev,next,step,period,msg,partial,series,charg
   g+=chMsg(msg||(some?'':'No data for this '+period),W,H)+'<g class="cur"></g></svg>';
   curW=items;
   var kwh=function(j){return counts[j]?f(sums[j],1):'\u2013';};
-  var lg=series.map(function(s,j){return '<span'+(s.key==='i'?' class="import-legend"':'')+'><i class="'+s.cls+'"></i>'+s.label+' <b>'+kwh(j)+' kWh</b>'+
-    (s.key==='i'&&rateAny?tariffDetails(rateMissing?null:rateDay,rateMissing?null:rateNight,sums[j],chargeDays):'')+'</span>';}).join('')+
+  var lg=billing?billingLegend(billAny&&!billMissing&&!msg?billTotals:null,
+    msg||(billMissing?'Tariff breakdown unavailable':'No billing history available'),partial):
+    series.map(function(s,j){return '<span><i class="'+s.cls+'"></i>'+s.label+' <b>'+kwh(j)+' kWh</b></span>';}).join('')+
     (some&&partial?'<span>Available data only</span>':'');
   return h+g+'<div class="lgd">'+lg+'</div></section>';
 }
 var PERIOD_SERIES={
   p:[{key:'p',label:'Solar production',cls:'cp'}],
   c:[{key:'c',label:'Consumption',cls:'cc'}],
-  grid:[{key:'i',label:'Grid import',cls:'ci'},{key:'e',label:'Grid export',cls:'ce'}]
+  grid:[{key:'i',label:'Grid import',cls:'ci'},{key:'e',label:'Grid export',cls:'ce'}],
+  billing:[{key:'bd',label:'Day rate',cls:'cday'},{key:'bn',label:'Night rate',cls:'cnight'},{key:'bs',label:'Standing charge',cls:'cstanding'}]
 };
 function weekChart(kind){
   var t=todayKey(),e=wEnd||t,days=[];
   for(var i=6;i>=0;i--)days.push(addDays(e,-i));
   var TT=days.map(dayTot),d0=dDate(days[0]),d1=dDate(e);
-  var title=(kind==='p'?'Solar production':kind==='c'?'Consumption':'Grid import & export')+' '+d0.getDate()+(d0.getMonth()!==d1.getMonth()?' '+MON[d0.getMonth()]:'')+' \u2013 '+d1.getDate()+' '+MON[d1.getMonth()];
-  var items=days.map(function(n,k){return {n:n,t:TT[k]||null,axis:dDate(n).toLocaleDateString(undefined,{day:'numeric',month:'numeric'})};});
+  var title=(kind==='p'?'Solar production':kind==='c'?'Consumption':kind==='billing'?'Billing':'Grid import & export')+' '+d0.getDate()+(d0.getMonth()!==d1.getMonth()?' '+MON[d0.getMonth()]:'')+' \u2013 '+d1.getDate()+' '+MON[d1.getMonth()];
+  var items=days.map(function(n,k){return {n:n,t:TT[k]||null,chargeDays:1,axis:dDate(n).toLocaleDateString(undefined,{day:'numeric',month:'numeric'})};});
   return overviewBars(items,title,wHasBefore(e),!!wEnd,'wStep','week',
     !TT.some(function(x){return !!x;})&&TT.some(function(x){return x===false;})?'Loading\u2026':'',false,PERIOD_SERIES[kind],standingDays(days[0],e,t));
 }
@@ -720,7 +746,7 @@ function periodChart(kind){
     for(var i=1;i<=count;i++){var n=dKey(new Date(year,date.getMonth(),i)),v=msg?null:value(n);
       if(n<=today&&!v)partial=true;
       if(kind==='grid'&&v&&(v.i==null||v.e==null))partial=true;
-      items.push({n:n,t:v||null,axis:String(i)});}
+      items.push({n:n,t:v||null,chargeDays:n<=today?1:0,axis:String(i)});}
   }else{
     for(var m=0;m<12;m++){var total=null,rateMissing=false,days=new Date(year,m+1,0).getDate();
       for(var j=1;j<=days;j++){var dn=dKey(new Date(year,m,j)),val=msg?null:value(dn);
@@ -733,9 +759,9 @@ function periodChart(kind){
             e:val.e==null?base.e:(base.e==null?0:base.e)+val.e,
             id:base.id+(val.id||0),inight:base.inight+(val.inight||0)};}}
       if(total&&rateMissing){total.id=null;total.inight=null;}
-      items.push({n:dKey(new Date(year,m,1)),t:total,axis:MON[m],label:MON[m]+' '+year});}
+      items.push({n:dKey(new Date(year,m,1)),t:total,chargeDays:standingDays(year*10000+(m+1)*100+1,year*10000+(m+1)*100+days,today),axis:MON[m],label:MON[m]+' '+year});}
   }
-  var title=(kind==='p'?'Solar production':kind==='c'?'Consumption':'Grid import & export')+' '+(isMonth?MON[date.getMonth()]+' '+year:String(year)),
+  var title=(kind==='p'?'Solar production':kind==='c'?'Consumption':kind==='billing'?'Billing':'Grid import & export')+' '+(isMonth?MON[date.getMonth()]+' '+year:String(year)),
     next=isMonth?year<now.getFullYear()||year===now.getFullYear()&&date.getMonth()<now.getMonth():year<now.getFullYear();
   var last=isMonth?year*10000+(date.getMonth()+1)*100+new Date(year,date.getMonth()+1,0).getDate():year*10000+1231;
   return overviewBars(items,title,ds.length>0&&ds[0]<first,next,'periodStep',isMonth?'month':'year',msg,partial,PERIOD_SERIES[kind],standingDays(first,last,today));
@@ -778,8 +804,7 @@ function gridChart(){
   var n=d.s.length,W=chWidth(),H=138,L=34,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B,max=0,im=0,ex=0,i,v;
   function I(k){return d.i&&d.i[k]!=null?d.i[k]:null;}
   function E(k){return d.e&&d.e[k]!=null?d.e[k]:null;}
-  var anyI=false,anyE=false,partial=false,win=cd.day?tariffWindow(cd.day):null,
-    rates=tariffSplit(cd.day,d.i,d.step);
+  var anyI=false,anyE=false,partial=false;
   for(i=0;i<n;i++){
     if(I(i)!=null){max=Math.max(max,I(i));im+=I(i);anyI=true;}else if(d.s[i]!=null)partial=true;
     if(E(i)!=null){max=Math.max(max,E(i));ex+=E(i);anyE=true;}else if(d.s[i]!=null)partial=true;
@@ -794,24 +819,50 @@ function gridChart(){
   var g='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Grid import and export" data-cur="ie" data-w="'+W+'" data-l="'+L+'" data-pw="'+pw+'" data-n="'+n+'" data-t="'+T+'" data-ph="'+ph+'" data-top="'+top+'">';
   for(v=0;v<=top+1e-9;v+=st)g+='<line class="gl" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v*1000).toFixed(1)+'" y2="'+Y(v*1000).toFixed(1)+'"/>'+
     '<text x="'+(L-6)+'" y="'+(Y(v*1000)+4).toFixed(1)+'" text-anchor="end">'+(v?f(v,st<1?1:0):'kW')+'</text>';
-  for(i=0;i<n;i++){
-    var hour=i*d.step/60,cls=win&&!(win.repeated&&hour>=1&&hour<2)?(hour>=win.start&&hour<win.end?'cnight':'cday'):'ci';
-    g+=bar(i,I(i),cls)+bar(i,E(i),'ce');
-  }
-  if(win)[win.start,win.end].forEach(function(hour){
-    var x=L+pw*hour*60/(n*d.step);
-    g+='<line class="rate-cut" x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="'+T+'" y2="'+Y(0).toFixed(1)+'"/>';
-  });
+  for(i=0;i<n;i++)g+=bar(i,I(i),'ci')+bar(i,E(i),'ce');
   var hg={s:''};chHours(hg,L,pw,n,d.step,H);g+=hg.s;
   g+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(0).toFixed(1)+'" y2="'+Y(0).toFixed(1)+'"/>';
   if(d.slot>=0)g+='<line class="now" x1="'+X(d.slot).toFixed(1)+'" x2="'+X(d.slot).toFixed(1)+'" y1="'+T+'" y2="'+Y(0).toFixed(1)+'"/>';
   g+=chMsg(cd.msg||(!anyI&&!anyE?'No grid history available':''),W,H)+'<g class="cur"></g></svg>';
   var kwh=function(w,any){return cd.msg||!any?'–':f(w*d.step/60000,1);};
-  var lg='<span class="import-legend"><i class="ci"></i>Grid import <b>'+kwh(im,anyI)+' kWh</b>'+
-    (anyI&&!cd.msg?tariffDetails(rates?rates.day:null,rates?rates.night:null,im*d.step/60000,1):'')+'</span>'+
+  var lg='<span><i class="ci"></i>Grid import <b>'+kwh(im,anyI)+' kWh</b></span>'+
     '<span><i class="ce"></i>Grid export <b>'+kwh(ex,anyE)+' kWh</b></span>'+
     ((anyI||anyE)&&partial?'<span>Partial history</span>':'');
   return h+g+'<div class="lgd">'+lg+'</div></section>';
+}
+function billingChart(){
+  if(ovPeriod!=='d')return ovPeriod==='w'?weekChart('billing'):periodChart('billing');
+  var cd=chDay(),d=cd.d,h=chHead('Billing '+dayName(cd.day),cd.iv,ovSeg()),
+    rates=tariffSplit(cd.day,d.i,d.step),win=tariffWindow(cd.day),costs=billingValues(rates?{id:rates.day,inight:rates.night}:null,1),
+    n=d.s.length,W=chWidth(),H=138,L=44,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B,values=[],max=0;
+  for(var k=0;k<n;k++){
+    var value=billingSlot(cd.day,d.i,d.step,k,!!costs);
+    values.push(value);if(value)max=Math.max(max,value.bd+value.bn+value.bs);
+  }
+  var mk=Math.max(max,.05),unit=Math.pow(10,Math.floor(Math.log(mk/4)/Math.LN10)),
+    st=[1,2,5,10].map(function(x){return x*unit;}).filter(function(x){return Math.ceil(mk/x)<=4;})[0],top=st*Math.ceil(mk/st),
+    gw=pw/n,bw=Math.min(gw*.68,40);
+  function X(i){return L+(i+.5)*gw;}
+  function Y(v){return T+ph-ph*v/top;}
+  curD=d;
+  var g='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Billing" data-cur="bill" data-day="'+cd.day+'" data-w="'+W+'" data-l="'+L+'" data-pw="'+pw+'" data-n="'+n+'" data-t="'+T+'" data-ph="'+ph+'" data-top="'+top+'">';
+  for(var v=0;v<=top+1e-9;v+=st)g+='<line class="gl" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'"/>'+
+    '<text x="'+(L-6)+'" y="'+(Y(v)+4).toFixed(1)+'" text-anchor="end">'+(v?f(v,2):'\u00a3')+'</text>';
+  values.forEach(function(value,i){var base=0;if(value)PERIOD_SERIES.billing.forEach(function(s){
+    var y=Y(base+value[s.key]);
+    if(value[s.key]>0)g+='<rect class="wb '+s.cls+'" x="'+(X(i)-bw/2).toFixed(3)+'" y="'+y.toFixed(1)+'" width="'+bw.toFixed(3)+'" height="'+(Y(base)-y).toFixed(1)+'"/>';
+    base+=value[s.key];
+  });});
+  [win.start,win.end].forEach(function(hour){var x=L+pw*hour*60/(n*d.step);
+    g+='<line class="rate-cut" x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="'+T+'" y2="'+Y(0).toFixed(1)+'"/>'+
+      '<text x="'+x.toFixed(1)+'" y="'+(T+12)+'" text-anchor="middle">'+('0'+hour).slice(-2)+':00</text>';
+  });
+  var hg={s:''};chHours(hg,L,pw,n,d.step,H);g+=hg.s;
+  g+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(0).toFixed(1)+'" y2="'+Y(0).toFixed(1)+'"/>';
+  if(d.slot>=0)g+='<line class="now" x1="'+X(d.slot).toFixed(1)+'" x2="'+X(d.slot).toFixed(1)+'" y1="'+T+'" y2="'+Y(0).toFixed(1)+'"/>';
+  var missing=(d.i||[]).some(function(value,i){return value==null&&d.s[i]!=null;});
+  g+=chMsg(cd.msg||(!costs?'Billing unavailable':''),W,H)+'<g class="cur"></g></svg>';
+  return h+g+'<div class="lgd">'+billingLegend(cd.msg?null:costs,cd.msg||(win.repeated?'Tariff breakdown unavailable':'No billing history available'),missing)+'</div></section>';
 }
 function batChart(){
   var cd=chDay(),d=cd.d,h=chHead('Battery '+dayName(cd.day),cd.iv);
@@ -856,8 +907,9 @@ function curDraw(){
     var W=+ds.w,L=+ds.l,pw=+ds.pw,n=+ds.n,T=+ds.t,ph=+ds.ph,x=L+(k+0.5)*pw/n,rows=[],o=ds.cur==='o',v='',tm;
     if(wk)tm=curW[k].label||dayName(curW[k].n);else{var m=k*d.step;tm=('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2);}
     function Y(fr){return T+ph-ph*fr;}
-    if(wk){var w=curW[k].t,series=PERIOD_SERIES[ds.series]||[];
-      if(w)rows=series.filter(function(s){return w[s.key]!=null;}).map(function(s){return [s.label,f(w[s.key],1)+' kWh',s.cls];});}
+    if(wk){var w=ds.series==='billing'?billingItem(curW[k]):curW[k].t,series=PERIOD_SERIES[ds.series]||[];
+      if(w)rows=series.filter(function(s){return w[s.key]!=null;}).map(function(s){return [s.label,
+        ds.series==='billing'?'\u00a3'+f(w[s.key],2):f(w[s.key],1)+' kWh',s.cls];});}
     else if(o){var top=+ds.top*1000;
       if(d.s[k]!=null){var P=d.p&&d.p[k]!=null?d.p[k]:0;
         rows=[['Production',P,'cp']].map(function(r){
@@ -870,6 +922,11 @@ function curDraw(){
       rows=[];
       if(d.e&&d.e[k]!=null){var EX=d.e[k];v+='<circle class="cd ce" cx="'+x.toFixed(1)+'" cy="'+Y(EX/top).toFixed(1)+'" r="3"/>';rows.push(['Export',f(EX/1000,2)+' kW','ce']);}
       if(d.i&&d.i[k]!=null){var IM=d.i[k];v+='<circle class="cd ci" cx="'+x.toFixed(1)+'" cy="'+Y(IM/top).toFixed(1)+'" r="3"/>';rows.push(['Import',f(IM/1000,2)+' kW','ci']);}}
+    else if(ds.cur==='bill'){
+      var cost=billingSlot(+ds.day,d.i,d.step,k,!!tariffSplit(+ds.day,d.i,d.step));
+      if(cost)rows=PERIOD_SERIES.billing.filter(function(s){return cost[s.key]!=null&&(cost[s.key]>0||s.key!=='bs');})
+        .map(function(s){return [s.label,'\u00a3'+f(cost[s.key],3),s.cls];});
+    }
     else{var c=d.c&&d.c[k]!=null?d.c[k]/10:null;
       if(c!=null){v+='<circle class="cd cf" cx="'+x.toFixed(1)+'" cy="'+Y(c/100).toFixed(1)+'" r="3"/>';rows=[['Battery',Math.round(c)+' %','cf']];}}
     if(!rows.length)rows=[[wk?'No data':'No reading','','']];
@@ -909,7 +966,7 @@ function render(d){
     else if(ovPeriod==='w')h+=weekChart('p')+weekChart('c');
     else h+=periodChart('p')+periodChart('c');
   }
-  if(showGridChart)h+=gridChart();
+  if(showGridChart)h+=gridChart()+billingChart();
   if(showBatChart)h+=batChart();
   if((showFlow||showChart||showBatChart||showGridChart)&&Date.now()-histAt>60000)loadHist();
   if(showDetails){
